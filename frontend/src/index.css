@@ -1,0 +1,32 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@theme {
+  /* One accent blue, used consistently for brand touches */
+  --color-accent: #4361ee;
+  /* Canvas fill: desaturated ~20% + darkened so large areas don't glare */
+  --color-canvas: #3d4ebf;
+  /* AI response bubble: lighter tint of the accent so it reads as a content block */
+  --color-ai: #7c8cf0;
+  /* Nav / history rail */
+  --color-charcoal: #1b1d22;
+}
+
+/* Hide scrollbars until scrolling */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}

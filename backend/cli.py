@@ -1,0 +1,123 @@
+"""
+CLI Interface for Review 3 Demo
+Uses Typer and Rich to interactively test retrieval, evidence pruning, and uncertainty scoring.
+"""
+
+import os
+import typer
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from src.pipeline import Pipeline
+
+app = typer.Typer(help="IGP-RAG: Information Gain Pruned Retrieval-Augmented Generation CLI")
+console = Console()
+
+DEFAULT_SAMPLE_CORPUS = [
+    (
+        "Information Gain Pruning (IGP) for RAG addresses a fundamental failure mode in multi-passage retrieval. "
+        "Standard retrieval-relevance metrics like NDCG correlate weakly or even negatively with final answer quality. "
+        "When redundant or conflicting passages are injected, generators suffer from distraction and hallucination. "
+        "IGP scores candidate passages by measuring the reduction in generator uncertainty, pruning passages that "
+        "do not actively contribute to model decisiveness before generation occurs."
+    ),
+    (
+        "Detecting hallucinations in large language models using internal signals offers a low-cost alternative to "
+        "multi-sample semantic entropy. By monitoring the predictive entropy of token generation distributions and "
+        "verifying semantic consistency across low-temperature generation samples, systems can flag unreliable claims "
+        "without triggering expensive recursive regeneration loops."
+    ),
+    (
+        "Retrieval-Augmented Generation (RAG) combines external non-parametric memory (vector databases like FAISS) "
+        "with parametric language model generation. In naive RAG, top-k chunks retrieved by cosine similarity are "
+        "concatenated directly into the LLM context window, often overflowing token budgets with unhelpful noise."
+    ),
+    (
+        "Semantic entropy quantifies semantic uncertainty by grouping generated responses into equivalence classes "
+        "using bi-directional entailment or embedding cosine similarity. High semantic variance across multiple generations "
+        "indicates that the underlying model is hallucinating rather than recalling grounded factual knowledge."
+    )
+]
+
+@app.command()
+def index(
+    doc_path: str = typer.Option(None, "--file", "-f", help="Path to text file to index into FAISS"),
+    use_sample: bool = typer.Option(True, "--sample", help="Index the default built-in sample research corpus")
+):
+    """
+    Builds and saves the FAISS index from documents.
+    """
+    pipeline = Pipeline()
+    docs = []
+    if doc_path and os.path.exists(doc_path):
+        with open(doc_path, "r", encoding="utf-8") as f:
+            docs.append(f.read())
+        console.print(f"[green]Loaded document from {doc_path}[/green]")
+    elif use_sample:
+        docs = DEFAULT_SAMPLE_CORPUS
+        console.print("[cyan]Using built-in sample research corpus...[/cyan]")
+    else:
+        console.print("[red]No documents provided. Use --file or --sample[/red]")
+        raise typer.Exit(1)
+        
+    num_chunks = pipeline.index_documents(docs)
+    console.print(f"[bold green]Successfully indexed {num_chunks} chunks into FAISS.[/bold green]")
+
+@app.command()
+def ask(
+    question: str = typer.Argument(..., help="Question to ask the system"),
+    top_k: int = typer.Option(10, "--top-k", "-k", help="Candidate chunks to retrieve initially"),
+    keep_k: int = typer.Option(3, "--keep-k", "-m", help="Chunks to retain after IGP pruning"),
+    no_prune: bool = typer.Option(False, "--no-prune", help="Run baseline without IGP pruning")
+):
+    """
+    Queries the RAG pipeline and prints evidence, answer, and confidence calibration.
+    """
+    pipeline = Pipeline()
+    if pipeline.index is None:
+        console.print("[yellow]Index not found. Initializing with sample corpus first...[/yellow]")
+        pipeline.index_documents(DEFAULT_SAMPLE_CORPUS)
+
+    mode = "BASELINE (Plain Top-k)" if no_prune else "TREATMENT (IGP Pruning)"
+    console.print(f"\n[bold magenta]Running Mode:[/bold magenta] {mode}")
+    console.print(f"[bold]Question:[/bold] {question}\n")
+
+    with console.status("[bold blue]Executing pipeline (Retrieval -> Pruning -> Generation)..."):
+        result = pipeline.run(
+            question=question,
+            top_k=top_k,
+            keep_k=keep_k,
+            use_pruning=not no_prune
+        )
+
+    # 1. Evidence Table
+    table = Table(title="Evidence Chunks Analysis", show_lines=True)
+    table.add_column("#", style="dim", width=4)
+    table.add_column("Status", width=12)
+    table.add_column("IGP / Sim Score", width=16)
+    table.add_column("Chunk Excerpt", style="white")
+
+    for i, chunk in enumerate(result["retrieved"]):
+        is_kept = chunk in result["pruned"]
+        status = "[bold green]KEPT[/bold green]" if is_kept else "[dim red]PRUNED[/dim red]"
+        score_val = f"{result['scores'][i]:.4f}" if i < len(result['scores']) else "N/A"
+        excerpt = (chunk[:120] + "...") if len(chunk) > 120 else chunk
+        table.add_row(str(i + 1), status, score_val, excerpt)
+
+    console.print(table)
+
+    # 2. Generated Answer Panel
+    console.print(Panel(result["answer"], title="[bold green]Generated Answer[/bold green]", expand=False))
+
+    # 3. Uncertainty Calibration Panel
+    is_low = result["is_low_confidence"]
+    flag_color = "red" if is_low else "green"
+    confidence_body = (
+        f"Predictive Token Entropy : [bold]{result['entropy']:.4f}[/bold] (Threshold: 2.0)\n"
+        f"Semantic Consistency    : [bold]{result['consistency']:.4f}[/bold] (Threshold: 0.85)\n"
+        f"Signal Flag             : [{flag_color}]{result['flag']}[/{flag_color}]"
+    )
+    console.print(Panel(confidence_body, title=f"[bold {flag_color}]Confidence Calibration[/bold {flag_color}]", expand=False))
+
+if __name__ == "__main__":
+    app()
