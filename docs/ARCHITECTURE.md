@@ -92,20 +92,54 @@ Full frozen list lives in `requirements.txt` at the repo root (generated via `uv
 **Model choice rationale:** Qwen2.5-1.5B-Instruct is the default over Llama-3.2-1B-Instruct — generally the stronger instruction-follower at this size, with good `transformers`/`bitsandbytes` support. Revisit only if a specific compatibility issue arises.
 
 ## 6. Repo layout
+As of 2026-09-12, this repo is the merged result of the original docs-only planning repo and the second teammate's independently-developed `backend/`/`frontend/` implementation (GitHub: `Kailash-Murali/project-I`, merged in via `git merge --allow-unrelated-histories`). See `docs/CHANGELOG.md` 2026-09-12 entry for the merge details and what was found/fixed.
+
 ```
-CLAUDE.md              primary dense reference — read this first
-PROJECT_HANDOFF.md      disposable per-session context dump (user-maintained, not authoritative — see note at top of this file)
-requirements.txt        frozen WSL venv package list
+CLAUDE.md                    primary dense reference — read this first
+PROJECT_HANDOFF.md            disposable per-session context dump (user-maintained, not authoritative — see note at top of this file)
+TEAMMATE_HANDOFF_PROMPT.md    disposable onboarding snapshot for the second teammate's own Claude session (not authoritative — see note at top of this file; regenerate rather than hand-edit if it drifts from docs/)
+requirements.txt              legacy frozen WSL venv package list from the pre-code planning phase — backend/requirements.txt is now the actively-used one, see note below
 docs/
-  PROJECT_SPEC.md        the "what and why" — papers, novelty, dataset plan, metrics, timeline
-  ARCHITECTURE.md         this file — the "how"
-  CHANGELOG.md            dated log of decisions and major changes, newest first
-src/                    pipeline code + tutorial scripts
+  PROJECT_SPEC.md              the "what and why" — papers, novelty, dataset plan, metrics, timeline
+  ARCHITECTURE.md               this file — the "how"
+  LITERATURE_REVIEW.md          full 17-paper literature review — canonical citation list, per-paper relevance notes, novelty comparison table
+  CHANGELOG.md                  dated log of decisions and major changes, newest first
+backend/                      the real, working pipeline implementation (contributed by the second teammate; this is now the actual codebase, not just planning docs)
+  README.md                     quickstart guide, includes a WSL2 environment warning (added 2026-09-12, see changelog)
+  requirements.txt              actively-used dependency list — add new packages here, not to the root requirements.txt
+  app.py                        Streamlit interactive demo UI (the working demo — see §7)
+  cli.py                        Typer/Rich CLI demo (`python cli.py ask "..."`)
+  src/
+    chunker.py                    Stage 1 — sliding-window word chunking
+    embedder.py                   Stage 2 — sentence-transformers embeddings + FAISS indexing
+    retriever.py                  Stage 3 — FAISS top-k retrieval
+    pruner.py                     Stage 4 (core novelty) — Information Gain Pruning; corrected 2026-09-12 to score generated-answer log-probability rather than prompt perplexity, see §2 and the changelog
+    generator.py                   Stage 5 — quantized generation, token entropy, 2-sample consistency
+    pipeline.py                   orchestrates all five stages; `use_pruning=False` runs the baseline condition
+frontend/                     a Figma-Make-generated chat UI scaffold — NOT currently wired to the backend (no API calls to it exist yet); hardcoded mock content unrelated to this project. Not part of the working system as of 2026-09-12 — see changelog before treating it as the demo.
+src/                          legacy top-level folder from the pre-merge planning phase, effectively superseded by backend/src/ — safe to remove once confirmed unused
 data/
-  raw/                    source docs (gitignored)
-  processed/              chunked/indexed data (gitignored)
-  eval/                   hand-built QA pairs for evaluation (tracked — this is real work product, not regeneratable)
-notebooks/              exploratory notebooks
+  raw/                          source docs (gitignored)
+  processed/                    chunked/indexed data (gitignored)
+  eval/                         hand-built QA pairs for evaluation (tracked — this is real work product, not regeneratable)
+indexes/                      saved FAISS index + chunks.json (gitignored except .gitkeep) — added by the backend implementation
+notebooks/                    exploratory notebooks
 experiments/
-  results/                run outputs, plots (gitignored)
+  results/                      run outputs, plots (gitignored)
+presentation/                 generated deliverables for Review 2 — NOT source of truth, regenerate from docs/ if stale:
+  IGP-RAG_Field_Notes.pdf       reference dossier PDF (superseded in intent by prompt.md below — see changelog)
+  Review2_Presentation.pptx     slide deck for the panel review
+  prompt.md                     a self-contained handoff prompt for a separate Claude Desktop session to regenerate a nicer book-style PDF + PPTX from scratch
+  Report_Chapters1-3_prompt.md  self-contained handoff prompt for generating the formal Chapters 1–3 report
+  Literature_Review_QA_and_Script.md  speaking script + per-paper Q&A cheat sheet for the literature review slides
 ```
+
+## 7. Current implementation status (as of 2026-09-12)
+All five pipeline stages exist and run end-to-end via `backend/cli.py` and `backend/app.py` (Streamlit), including a working CLI/UI demonstration of retrieval, pruning, generation, and confidence flagging — well ahead of the Week 11 demo milestone in `docs/PROJECT_SPEC.md` §8. Specifics:
+
+- **Chunking, embedding/indexing, retrieval** — match this document exactly; verified correct (chunker logic smoke-tested, embedder's `IndexFlatIP`-on-normalized-vectors approach is exactly the documented cosine-similarity method).
+- **Evidence pruning (`backend/src/pruner.py`)** — as first written, scored prompt perplexity (`model(...).loss` on the context+question text) rather than generated-answer confidence, which doesn't test what Information Gain Pruning is supposed to test. **Corrected 2026-09-12** to greedily generate a short draft answer with/without the chunk and score the mean log-probability of the *generated* tokens, matching §2 above exactly.
+- **Confidence signal (`backend/src/generator.py`)** — matches §3 exactly: token-level Shannon entropy over the generation, a 2-sample low-temperature consistency check via embedding cosine similarity, combined `0.5/0.5`.
+- **Threshold calibration (§3)** — **not yet implemented.** The current flag rule is two independently hardcoded thresholds (`entropy > 2.0 OR consistency < 0.85`, adjustable via UI sliders), not the single frozen, ROC/Youden's-J-derived threshold from a held-out calibration split described in §3. This is expected at this stage (calibration depends on the evaluation set, which hasn't been built yet — see `docs/PROJECT_SPEC.md` §10) — flagged here so it isn't mistaken for the final version.
+- **Frontend (`frontend/`)** — not wired to the backend at all (see repo layout note above). The Streamlit app in `backend/app.py` is the actual working demo.
+- **Dev environment** — `backend/README.md` originally documented a native-Windows PowerShell/venv workflow. A warning was added 2026-09-12 pointing at §4 of this document, since the app imports the exact `faiss`+`torch`+`transformers`+`pandas`/`scikit-learn` combination that caused the crash documented there. Whether the second teammate has actually hit this had not been confirmed as of this writing.

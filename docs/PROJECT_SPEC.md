@@ -51,6 +51,8 @@ Use these exact citations — do not substitute other papers without telling the
 ## 4. Closely related work — already checked, already differentiated
 This has already been resolved. Do not re-litigate from scratch — build on the resolution below. Only re-open if the user brings a genuinely new candidate paper.
 
+**Full literature review (17 papers, compiled for Review 2):** see `docs/LITERATURE_REVIEW.md`. That file is the canonical citation list and per-paper relevance notes; this section keeps only the narrative differentiation against the two closest systems.
+
 ### Checked and ruled out (not a concern)
 **PruneHal (arXiv:2510.19183)** — "PruneHal: Reducing Hallucinations in Multimodal Large Language Models through Adaptive KV Cache Pruning." About **multimodal** (image+text) models pruning visual attention tokens during image captioning. Different domain entirely (vision, not text retrieval/RAG). Not a concern, no action needed.
 
@@ -133,6 +135,9 @@ No paid cloud resources required for the core project. Total cost target: ₹0. 
 - **How likely are errors?** Very likely, and that's normal. Expected friction points: CUDA/VRAM out-of-memory errors (near-certain at least once on 4GB VRAM), `transformers`/`torch`/`bitsandbytes` version mismatches (common first-week issue — see also the Windows DLL-conflict incident in `docs/CHANGELOG.md`, a real-world instance of exactly this), pruning not helping as much as hoped (still a valid, reportable finding, not "failure"), confidence signal not correlating well with correctness initially (expected, needs tuning). Treat these as normal, expected debugging, not signs the project is broken or misconceived.
 
 ## 10. Open items (keep this section current)
-- Recent-news event / niche Wikipedia topic for the custom domain corpus — not yet chosen.
-- No evaluation set construction started yet.
-- Environment setup complete (see `docs/ARCHITECTURE.md`); no pipeline code written yet as of the last changelog entry (`docs/CHANGELOG.md`).
+- Recent-news event / niche Wikipedia topic for the custom domain corpus — still not chosen.
+- No evaluation set construction started yet — this blocks threshold calibration (`docs/ARCHITECTURE.md` §3), which needs it.
+- **Pipeline code now exists**, contributed by the second teammate (GitHub `Kailash-Murali/project-I`, merged into this repo 2026-09-12) — all five stages implemented and running end-to-end via a CLI and a Streamlit demo, ahead of the Week 11 milestone. See `docs/ARCHITECTURE.md` §7 for exact status, including a correctness bug found and fixed in the pruning module. Environment setup (this team's WSL2 side) remains complete; the second teammate's own environment situation is unconfirmed — see §7.
+- Literature review (17 papers, `docs/LITERATURE_REVIEW.md`) and Review 2 presentation materials are complete as of 2026-08-19 — see `docs/CHANGELOG.md` for what was produced and where.
+- Threshold calibration procedure (`docs/ARCHITECTURE.md` §3) not yet implemented in code — current demo uses two hardcoded threshold sliders instead of a calibrated, frozen threshold. Needs the evaluation set first.
+- `frontend/` (Figma Make scaffold) is not wired to the backend — decide whether it's worth connecting to a real API or whether the Streamlit UI is the intended demo going forward.
