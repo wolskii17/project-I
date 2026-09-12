@@ -132,6 +132,15 @@ def generate_with_confidence(
     emb2 = embed_model.encode([answer2], normalize_embeddings=True)
     consistency = float(util.cos_sim(emb1, emb2)[0][0])
     
+    # Normalized confidence components (bounded [0.0, 1.0])
+    # Entropy: 0 at 2 * threshold, 0.5 at threshold, 1.0 at 0 entropy
+    norm_entropy_conf = max(0.0, min(1.0, 1.0 - (entropy / (2.0 * max(entropy_threshold, 1e-5)))))
+    norm_consist_conf = max(0.0, min(1.0, consistency))
+    
+    # Combined confidence score and hallucination risk score
+    combined_score = round(0.5 * norm_entropy_conf + 0.5 * norm_consist_conf, 4)
+    hallucination_risk = round(1.0 - combined_score, 4)
+
     # Flag determination
     is_uncertain = (entropy > entropy_threshold) or (consistency < consistency_threshold)
     flag = "⚠️ LOW CONFIDENCE — possible hallucination" if is_uncertain else "✅ HIGH CONFIDENCE"
@@ -141,6 +150,8 @@ def generate_with_confidence(
         "sample2": answer2,
         "entropy": round(entropy, 4),
         "consistency": round(consistency, 4),
+        "combined_score": combined_score,
+        "hallucination_risk": hallucination_risk,
         "flag": flag,
         "is_low_confidence": is_uncertain
     }

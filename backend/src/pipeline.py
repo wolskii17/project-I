@@ -89,6 +89,8 @@ class Pipeline:
                 "answer": "No relevant documents found in index.",
                 "entropy": 0.0,
                 "consistency": 1.0,
+                "combined_score": 0.0,
+                "hallucination_risk": 1.0,
                 "flag": "⚠️ LOW CONFIDENCE — no evidence",
                 "is_low_confidence": True
             }
@@ -132,6 +134,8 @@ class Pipeline:
             "sample2": gen_result["sample2"],
             "entropy": gen_result["entropy"],
             "consistency": gen_result["consistency"],
+            "combined_score": gen_result["combined_score"],
+            "hallucination_risk": gen_result["hallucination_risk"],
             "flag": gen_result["flag"],
             "is_low_confidence": gen_result["is_low_confidence"],
             "use_pruning": use_pruning

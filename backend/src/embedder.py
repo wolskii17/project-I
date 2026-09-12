@@ -59,3 +59,14 @@ def load_index(index_file: str, chunks_file: str):
     with open(chunks_file, "r", encoding="utf-8") as f:
         chunks = json.load(f)
     return index, chunks
+
+def get_embeddings_for_chunks(chunks: list[str], model: SentenceTransformer = None) -> np.ndarray:
+    """
+    Encodes chunks into normalized dense embeddings for UI inspection and 2D visualization.
+    """
+    if not chunks:
+        return np.empty((0, 384), dtype="float32")
+    if model is None:
+        model = get_embedder()
+    embeddings = model.encode(chunks, show_progress_bar=False, normalize_embeddings=True)
+    return np.array(embeddings, dtype="float32")

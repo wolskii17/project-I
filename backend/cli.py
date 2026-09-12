@@ -112,9 +112,12 @@ def ask(
     # 3. Uncertainty Calibration Panel
     is_low = result["is_low_confidence"]
     flag_color = "red" if is_low else "green"
+    score_pct = result["combined_score"] * 100
+    risk_pct = result["hallucination_risk"] * 100
     confidence_body = (
         f"Predictive Token Entropy : [bold]{result['entropy']:.4f}[/bold] (Threshold: 2.0)\n"
         f"Semantic Consistency    : [bold]{result['consistency']:.4f}[/bold] (Threshold: 0.85)\n"
+        f"Combined Flag Score     : [bold]{result['combined_score']:.4f}[/bold] ({score_pct:.1f}% confidence | {risk_pct:.1f}% risk)\n"
         f"Signal Flag             : [{flag_color}]{result['flag']}[/{flag_color}]"
     )
     console.print(Panel(confidence_body, title=f"[bold {flag_color}]Confidence Calibration[/bold {flag_color}]", expand=False))
