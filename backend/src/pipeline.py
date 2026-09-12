@@ -1,0 +1,142 @@
+"""
+Pipeline Orchestrator for IGP-RAG
+Connects all 5 stages: Chunking -> Embedding/Index -> Retrieval -> IGP Pruning -> Generation & Confidence Scoring.
+"""
+
+import os
+import json
+from src.chunker import chunk_text, chunk_documents
+from src.embedder import get_embedder, build_index, save_index, load_index
+from src.retriever import retrieve
+from src.pruner import prune_chunks
+from src.generator import get_generator, generate_with_confidence
+
+class Pipeline:
+    def __init__(
+        self,
+        index_file: str = None,
+        chunks_file: str = None,
+        generator_model_name: str = "Qwen/Qwen2.5-1.5B-Instruct"
+    ):
+        # Resolve index paths
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        project_root = os.path.dirname(base_dir)
+        
+        # Check either backend/indexes or project/indexes
+        default_idx_dir = os.path.join(project_root, "indexes")
+        if not os.path.exists(default_idx_dir):
+            default_idx_dir = os.path.join(base_dir, "indexes")
+            
+        self.index_file = index_file or os.path.join(default_idx_dir, "faiss.index")
+        self.chunks_file = chunks_file or os.path.join(default_idx_dir, "chunks.json")
+        
+        self.generator_model_name = generator_model_name
+        self.index = None
+        self.chunks = []
+        
+        # Try loading existing index if present
+        if os.path.exists(self.index_file) and os.path.exists(self.chunks_file):
+            try:
+                self.index, self.chunks = load_index(self.index_file, self.chunks_file)
+            except Exception as e:
+                print(f"Warning: Could not load index from {self.index_file}: {e}")
+                self.index, self.chunks = None, []
+
+    def index_documents(self, documents: list[str], chunk_size: int = 250, overlap: int = 50):
+        """
+        Chunks and builds FAISS index for raw text documents, saving to disk.
+        """
+        print(f"Chunking {len(documents)} document(s)...")
+        chunks = chunk_documents(documents, chunk_size=chunk_size, overlap=overlap)
+        print(f"Generated {len(chunks)} chunks. Building vector index...")
+        
+        self.index, _ = build_index(chunks)
+        self.chunks = chunks
+        save_index(self.index, self.chunks, self.index_file, self.chunks_file)
+        print(f"Index successfully saved to {self.index_file}")
+        return len(chunks)
+
+    def run(
+        self,
+        question: str,
+        top_k: int = 10,
+        keep_k: int = 3,
+        use_pruning: bool = True,
+        entropy_threshold: float = 2.0,
+        consistency_threshold: float = 0.85
+    ) -> dict:
+        """
+        Executes the full RAG pipeline for a given query:
+        - If use_pruning=True (Treatment): Retrieves top_k, applies IGP scoring to select top keep_k.
+        - If use_pruning=False (Baseline): Retrieves top keep_k directly without utility pruning.
+        """
+        if self.index is None or not self.chunks:
+            raise RuntimeError(
+                "No documents indexed yet. Please call pipeline.index_documents([...]) "
+                "or build the index first."
+            )
+
+        # 1. Retrieval
+        retrieval_k = top_k if use_pruning else keep_k
+        retrieved_chunks, sim_scores = retrieve(question, self.index, self.chunks, top_k=retrieval_k)
+        
+        if not retrieved_chunks:
+            return {
+                "question": question,
+                "retrieved": [],
+                "pruned": [],
+                "scores": [],
+                "answer": "No relevant documents found in index.",
+                "entropy": 0.0,
+                "consistency": 1.0,
+                "combined_score": 0.0,
+                "hallucination_risk": 1.0,
+                "flag": "⚠️ LOW CONFIDENCE — no evidence",
+                "is_low_confidence": True
+            }
+
+        # 2. Evidence Pruning (Stage 4)
+        model, tokenizer = get_generator(self.generator_model_name)
+        
+        if use_pruning:
+            pruned_chunks, scored_records = prune_chunks(
+                chunks=retrieved_chunks,
+                question=question,
+                model=model,
+                tokenizer=tokenizer,
+                keep_top_k=keep_k
+            )
+            # Create a score map for UI display
+            score_map = {r["chunk"]: r["igp_score"] for r in scored_records}
+            chunk_scores = [score_map.get(c, 0.0) for c in retrieved_chunks]
+            active_context = pruned_chunks
+        else:
+            pruned_chunks = retrieved_chunks[:keep_k]
+            chunk_scores = sim_scores[:keep_k]
+            active_context = pruned_chunks
+
+        # 3. Generation & Confidence Scoring (Stage 5)
+        gen_result = generate_with_confidence(
+            question=question,
+            context_chunks=active_context,
+            model=model,
+            tokenizer=tokenizer,
+            entropy_threshold=entropy_threshold,
+            consistency_threshold=consistency_threshold
+        )
+
+        return {
+            "question": question,
+            "retrieved": retrieved_chunks,
+            "pruned": pruned_chunks,
+            "scores": chunk_scores,
+            "answer": gen_result["answer"],
+            "sample2": gen_result["sample2"],
+            "entropy": gen_result["entropy"],
+            "consistency": gen_result["consistency"],
+            "combined_score": gen_result["combined_score"],
+            "hallucination_risk": gen_result["hallucination_risk"],
+            "flag": gen_result["flag"],
+            "is_low_confidence": gen_result["is_low_confidence"],
+            "use_pruning": use_pruning
+        }

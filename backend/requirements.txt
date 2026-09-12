@@ -1,0 +1,17 @@
+# IGP-RAG Core Dependencies
+# PyTorch with CUDA 11.8 / 12.1 is recommended for local GPU inference on RTX 3050 Ti:
+# pip install torch --index-url https://download.pytorch.org/whl/cu118
+torch
+transformers>=4.40.0
+accelerate
+sentence-transformers
+faiss-cpu
+datasets
+streamlit
+rich
+typer
+numpy
+pandas
+matplotlib
+plotly
+scikit-learn

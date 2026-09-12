@@ -1,0 +1,10 @@
+{
+  "description": "Enables users to input data and receive AI-powered conversational insights through a clean, intuitive two-screen interface for streamlined analysis.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
