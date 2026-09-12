@@ -6,6 +6,14 @@ This directory contains the Review 3 implementation of **Uncertainty-Aware Evide
 
 ---
 
+### ⚠️ Environment warning — read before running on Windows
+
+The other half of this team hit a hard, unfixable crash (`0xC0000005` access violation) running the exact combination this app imports together — `faiss` + `torch` + `transformers` + `pandas`/`scikit-learn` — on native Windows Python. It was bisected across multiple numpy/pyarrow version pins and ruled out as a DLL/ABI conflict between independently-built Windows pip wheels, not something fixable by pinning versions. `app.py` imports this exact combination (via `sklearn.decomposition.PCA`), so it's a real risk here too, not a hypothetical one.
+
+**If you haven't hit this yet, you may just not have the exact wheel combination that triggers it.** The confirmed-working fix was moving to **WSL2 Ubuntu** — see `docs/ARCHITECTURE.md` §4 in the project root for the full incident writeup and setup steps. Recommend migrating before investing more time in the native-Windows setup below, or at minimum, git-committing your work often in case it does hit here too.
+
+---
+
 ### Architecture Components (`src/`)
 
 - `src/chunker.py`: **Stage 1** — Sliding-window text chunking.
