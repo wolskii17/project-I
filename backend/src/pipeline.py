@@ -68,7 +68,8 @@ class Pipeline:
         """
         Executes the full RAG pipeline for a given query:
         - If use_pruning=True (Treatment): Retrieves top_k, applies IGP scoring to select top keep_k.
-        - If use_pruning=False (Baseline): Retrieves top keep_k directly without utility pruning.
+        - If use_pruning=False (Baseline): Retrieves top_k and passes all of it to the generator
+          unfiltered (naive RAG) -- keep_k has no effect in this mode.
         """
         if self.index is None or not self.chunks:
             raise RuntimeError(
@@ -76,9 +77,11 @@ class Pipeline:
                 "or build the index first."
             )
 
-        # 1. Retrieval
-        retrieval_k = top_k if use_pruning else keep_k
-        retrieved_chunks, sim_scores = retrieve(question, self.index, self.chunks, top_k=retrieval_k)
+        # 1. Retrieval — always retrieves top_k. The baseline (use_pruning=False) is naive
+        # top-k RAG: every retrieved chunk goes to the generator unfiltered. keep_k only
+        # applies when IGP pruning is actually running; it must not silently shrink the
+        # baseline's retrieval count too, or the two conditions stop being a fair comparison.
+        retrieved_chunks, sim_scores = retrieve(question, self.index, self.chunks, top_k=top_k)
         
         if not retrieved_chunks:
             return {
@@ -91,7 +94,7 @@ class Pipeline:
                 "consistency": 1.0,
                 "combined_score": 0.0,
                 "hallucination_risk": 1.0,
-                "flag": "⚠️ LOW CONFIDENCE — no evidence",
+                "flag": "Not Confident — no evidence",
                 "is_low_confidence": True,
                 "confidence_threshold": confidence_threshold
             }
@@ -105,15 +108,19 @@ class Pipeline:
                 question=question,
                 model=model,
                 tokenizer=tokenizer,
-                keep_top_k=keep_k
+                keep_top_k=keep_k,
+                # Without this, prune_chunks' own default (10) silently scores only the
+                # first 10 retrieved candidates no matter how high top_k is set, so
+                # raising top_k above 10 would look like it did nothing.
+                max_eval_chunks=len(retrieved_chunks)
             )
             # Create a score map for UI display
             score_map = {r["chunk"]: r["igp_score"] for r in scored_records}
             chunk_scores = [score_map.get(c, 0.0) for c in retrieved_chunks]
             active_context = pruned_chunks
         else:
-            pruned_chunks = retrieved_chunks[:keep_k]
-            chunk_scores = sim_scores[:keep_k]
+            pruned_chunks = retrieved_chunks
+            chunk_scores = sim_scores
             active_context = pruned_chunks
 
         # 3. Generation & Confidence Scoring (Stage 5)

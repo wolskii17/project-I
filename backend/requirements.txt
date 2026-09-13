@@ -16,3 +16,5 @@ pandas
 matplotlib
 plotly
 scikit-learn
+pypdf
+python-docx

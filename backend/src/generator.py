@@ -169,7 +169,9 @@ def generate_with_confidence(
     # Single-threshold flag determination -- the only decision rule, matching
     # docs/ARCHITECTURE.md Section 3 exactly.
     is_uncertain = combined_score < confidence_threshold
-    flag = "⚠️ LOW CONFIDENCE — possible hallucination" if is_uncertain else "✅ HIGH CONFIDENCE"
+    # Plain binary label, not a magnitude claim -- a score just above the threshold is not
+    # "high" confidence in any meaningful sense, it's just on the confident side of the line.
+    flag = "Not Confident" if is_uncertain else "Confident"
 
     return {
         "answer": answer1,

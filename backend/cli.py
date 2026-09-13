@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from src.pipeline import Pipeline
+from src.loaders import extract_text_from_path, SUPPORTED_EXTENSIONS
 
 app = typer.Typer(help="IGP-RAG: Information Gain Pruned Retrieval-Augmented Generation CLI")
 console = Console()
@@ -41,7 +42,10 @@ DEFAULT_SAMPLE_CORPUS = [
 
 @app.command()
 def index(
-    doc_path: str = typer.Option(None, "--file", "-f", help="Path to text file to index into FAISS"),
+    doc_path: str = typer.Option(
+        None, "--file", "-f",
+        help=f"Path to a document to index into FAISS. Supported types: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
+    ),
     use_sample: bool = typer.Option(True, "--sample", help="Index the default built-in sample research corpus")
 ):
     """
@@ -50,8 +54,11 @@ def index(
     pipeline = Pipeline()
     docs = []
     if doc_path and os.path.exists(doc_path):
-        with open(doc_path, "r", encoding="utf-8") as f:
-            docs.append(f.read())
+        try:
+            docs.append(extract_text_from_path(doc_path))
+        except ValueError as e:
+            console.print(f"[red]{e}[/red]")
+            raise typer.Exit(1)
         console.print(f"[green]Loaded document from {doc_path}[/green]")
     elif use_sample:
         docs = DEFAULT_SAMPLE_CORPUS
@@ -111,7 +118,10 @@ def ask(
 
     for i, chunk in enumerate(result["retrieved"]):
         is_kept = chunk in result["pruned"]
-        status = "[bold green]KEPT[/bold green]" if is_kept else "[dim red]PRUNED[/dim red]"
+        if no_prune:
+            status = "[bold blue]RETRIEVED[/bold blue]"
+        else:
+            status = "[bold green]KEPT[/bold green]" if is_kept else "[dim red]PRUNED[/dim red]"
         score_val = f"{result['scores'][i]:.4f}" if i < len(result['scores']) else "N/A"
         excerpt = (chunk[:120] + "...") if len(chunk) > 120 else chunk
         table.add_row(str(i + 1), status, score_val, excerpt)

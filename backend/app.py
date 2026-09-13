@@ -1,6 +1,7 @@
 """
-Review 3: Streamlit Interactive UI
-Demonstrates Information Gain Pruning (IGP) and Uncertainty Confidence Scoring.
+Streamlit UI for the Uncertainty-Aware Evidence Pruning RAG pipeline.
+Walks through retrieval, Information Gain Pruning, generation, and the
+confidence signal in a single top-to-bottom flow.
 """
 
 import os
@@ -9,51 +10,84 @@ import pandas as pd
 import streamlit as st
 from src.pipeline import Pipeline
 from src.embedder import get_embeddings_for_chunks
+from src.loaders import extract_text
 
 st.set_page_config(
-    page_title="IGP-RAG | Review 3 Demo",
-    page_icon="🔬",
+    page_title="Uncertainty-Aware Evidence Pruning RAG",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS for styling (Bright header for dark/light themes)
+ANSWER_PREVIEW_CHARS = 600
+
+# Custom CSS for a cleaner, more neutral look (works in light and dark themes)
 st.markdown("""
 <style>
     .main-header {
-        font-size: 2.2rem;
-        font-weight: 800;
-        color: #38BDF8;
-        margin-bottom: 0.2rem;
+        font-size: 2.0rem;
+        font-weight: 700;
+        margin-bottom: 1.25rem;
         letter-spacing: -0.01em;
     }
-    .sub-header {
-        font-size: 1.05rem;
-        color: #94A3B8;
-        margin-bottom: 1.5rem;
+    .section-header {
+        font-size: 1.3rem;
+        font-weight: 700;
+        margin-top: 2rem;
+        margin-bottom: 0.25rem;
     }
-    .metric-card {
-        background-color: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 8px;
-        padding: 16px;
-        margin-bottom: 12px;
+    .section-caption {
+        margin-bottom: 1rem;
     }
     .badge-kept {
         background-color: #DCFCE7;
         color: #166534;
-        font-weight: 600;
-        padding: 3px 8px;
+        border: 1px solid #16A34A;
+        font-weight: 700;
+        padding: 4px 10px;
         border-radius: 4px;
         font-size: 0.8rem;
+        letter-spacing: 0.02em;
     }
     .badge-pruned {
         background-color: #FEE2E2;
         color: #991B1B;
-        font-weight: 600;
-        padding: 3px 8px;
+        border: 1px solid #DC2626;
+        font-weight: 700;
+        padding: 4px 10px;
         border-radius: 4px;
         font-size: 0.8rem;
+        letter-spacing: 0.02em;
+    }
+    .badge-neutral {
+        background-color: #E2E8F0;
+        color: #1E293B;
+        border: 1px solid #94A3B8;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        letter-spacing: 0.02em;
+    }
+    .chunk-row-kept {
+        border-left: 4px solid #16A34A;
+        background-color: rgba(22, 163, 74, 0.08);
+        padding: 10px 12px 2px 12px;
+        border-radius: 4px;
+        margin-bottom: 4px;
+    }
+    .chunk-row-pruned {
+        border-left: 4px solid #DC2626;
+        background-color: rgba(220, 38, 38, 0.08);
+        padding: 10px 12px 2px 12px;
+        border-radius: 4px;
+        margin-bottom: 4px;
+    }
+    .chunk-row-neutral {
+        border-left: 4px solid #94A3B8;
+        background-color: rgba(148, 163, 184, 0.08);
+        padding: 10px 12px 2px 12px;
+        border-radius: 4px;
+        margin-bottom: 4px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -94,7 +128,7 @@ def get_pipeline_instance():
 pipeline = get_pipeline_instance()
 
 # -------------------------------------------------------------------------
-# Helper functions for Stage 1 & Stage 2 Analysis & Visualization
+# Helper functions for the corpus/embedding inspector
 # -------------------------------------------------------------------------
 
 @st.cache_data(show_spinner=False)
@@ -104,7 +138,7 @@ def compute_corpus_stats(chunks_tuple):
         return None, None, None
     embeddings = get_embeddings_for_chunks(chunks)
     norms = np.linalg.norm(embeddings, axis=1)
-    
+
     sim_matrix = embeddings @ embeddings.T
     top_similar_info = []
     for i in range(len(chunks)):
@@ -113,7 +147,7 @@ def compute_corpus_stats(chunks_tuple):
         best_match_idx = int(np.argmax(sims)) if len(chunks) > 1 else 0
         best_sim = float(sims[best_match_idx]) if len(chunks) > 1 else 1.0
         top_similar_info.append((best_match_idx + 1, best_sim))
-        
+
     return embeddings, norms, top_similar_info
 
 def project_embeddings_2d(embeddings: np.ndarray, query_emb: np.ndarray = None):
@@ -132,7 +166,7 @@ def project_embeddings_2d(embeddings: np.ndarray, query_emb: np.ndarray = None):
         coords = pca.fit_transform(embeddings)
         if n_components == 1:
             coords = np.column_stack([coords, np.zeros(n_samples)])
-        
+
         q_coord = None
         if query_emb is not None:
             q_emb_2d = pca.transform(query_emb.reshape(1, -1))
@@ -156,7 +190,8 @@ def project_embeddings_2d(embeddings: np.ndarray, query_emb: np.ndarray = None):
                 q_coord = np.column_stack([q_coord, [0.0]])
         return coords, q_coord
 
-def build_plotly_scatter(chunks, embeddings, query_text=None, query_emb=None, retrieved_chunks=None, pruned_chunks=None):
+def build_plotly_scatter(chunks, embeddings, query_text=None, query_emb=None,
+                          retrieved_chunks=None, pruned_chunks=None, use_pruning=True):
     try:
         import plotly.graph_objects as go
     except ImportError:
@@ -164,24 +199,28 @@ def build_plotly_scatter(chunks, embeddings, query_text=None, query_emb=None, re
 
     coords, q_coord = project_embeddings_2d(embeddings, query_emb)
     retrieved_set = set(retrieved_chunks or [])
-    pruned_set = set(pruned_chunks or [])
-    
+    kept_set = set(pruned_chunks or [])
+
     categories = []
     colors = []
     symbols = []
-    
-    for i, c in enumerate(chunks):
-        if c in pruned_set:
-            categories.append("Retained by IGP (Stage 4)")
+
+    for c in chunks:
+        if not use_pruning and c in retrieved_set:
+            categories.append("Retrieved (baseline, unfiltered)")
+            colors.append("#2563EB")  # Blue
+            symbols.append("circle")
+        elif c in kept_set:
+            categories.append("Kept after IGP pruning")
             colors.append("#16A34A")  # Green
             symbols.append("circle")
         elif c in retrieved_set:
-            categories.append("Pruned by IGP (Stage 4)")
+            categories.append("Pruned by IGP")
             colors.append("#DC2626")  # Red
             symbols.append("x")
         else:
-            categories.append("Indexed Corpus Chunks (Stage 2)")
-            colors.append("#3B82F6")  # Blue
+            categories.append("Indexed corpus (not retrieved)")
+            colors.append("#94A3B8")  # Gray
             symbols.append("circle")
 
     hover_texts = []
@@ -196,7 +235,12 @@ def build_plotly_scatter(chunks, embeddings, query_text=None, query_emb=None, re
 
     fig = go.Figure()
 
-    cat_order = ["Indexed Corpus Chunks (Stage 2)", "Retained by IGP (Stage 4)", "Pruned by IGP (Stage 4)"]
+    cat_order = [
+        "Indexed corpus (not retrieved)",
+        "Retrieved (baseline, unfiltered)",
+        "Kept after IGP pruning",
+        "Pruned by IGP",
+    ]
     for cat in cat_order:
         indices = [i for i, c in enumerate(categories) if c == cat]
         if not indices:
@@ -218,14 +262,13 @@ def build_plotly_scatter(chunks, embeddings, query_text=None, query_emb=None, re
             name=cat
         ))
 
-    # Add Query point if present
     if q_coord is not None and query_text:
         q_preview = query_text[:90] + ("..." if len(query_text) > 90 else "")
         fig.add_trace(go.Scatter(
             x=[q_coord[0, 0]],
             y=[q_coord[0, 1]],
             mode="markers+text",
-            text=["⭐ Query"],
+            text=["Query"],
             textposition="top center",
             marker=dict(
                 size=16,
@@ -233,93 +276,188 @@ def build_plotly_scatter(chunks, embeddings, query_text=None, query_emb=None, re
                 symbol="star",
                 line=dict(width=2, color="#78350F")
             ),
-            hovertext=f"<b>Active Query:</b><br><i>{q_preview}</i>",
+            hovertext=f"<b>Active query:</b><br><i>{q_preview}</i>",
             hoverinfo="text",
-            name="Query Vector (Stage 3)"
+            name="Query vector"
         ))
 
     fig.update_layout(
-        title=dict(
-            text="2D PCA Semantic Vector Projection",
-            font=dict(size=13, color="#38BDF8")
-        ),
-        xaxis=dict(title="PC1", zeroline=True, gridcolor="#1E293B"),
-        yaxis=dict(title="PC2", zeroline=True, gridcolor="#1E293B"),
+        title=dict(text="2D PCA projection of chunk embeddings", font=dict(size=13)),
+        xaxis=dict(title="PC1", zeroline=True, gridcolor="#334155"),
+        yaxis=dict(title="PC2", zeroline=True, gridcolor="#334155"),
         template="plotly_dark",
-        height=360,
+        height=420,
         margin=dict(l=20, r=20, t=40, b=20),
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1
-        )
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
     )
     return fig
 
+def _safe_cut_index(text: str, limit: int) -> int:
+    """
+    Finds a cut point at or before `limit` that lands on a paragraph, line, or
+    at least a word boundary -- never mid-word. Also avoids landing inside an
+    unclosed "**bold**" span, extending forward to its closing "**" if needed,
+    so the preview doesn't leave dangling markdown syntax.
+    """
+    cut = -1
+    for sep in ("\n\n", "\n", " "):
+        idx = text.rfind(sep, 0, limit)
+        if idx != -1 and idx >= limit * 0.4:
+            cut = idx
+            break
+    if cut == -1:
+        cut = limit
+
+    if text[:cut].count("**") % 2 == 1:
+        closing = text.find("**", cut)
+        if closing != -1:
+            cut = closing + 2
+
+    return cut
+
+def render_expandable_text(label: str, text: str, preview_chars: int = ANSWER_PREVIEW_CHARS):
+    """
+    Shows text in full if short. Otherwise shows a preview with a "Show rest"
+    button that appends the REMAINDER right below it -- in the same box, no
+    nested expander, and no repeating what's already on screen.
+    """
+    st.markdown(f"**{label}**")
+    if len(text) <= preview_chars:
+        st.write(text)
+        return
+
+    cut = _safe_cut_index(text, preview_chars)
+    preview, remainder = text[:cut].rstrip(), text[cut:].lstrip()
+    state_key = f"expanded::{label}"
+    if state_key not in st.session_state:
+        st.session_state[state_key] = False
+
+    st.write(preview)
+    if st.session_state[state_key]:
+        st.write(remainder)
+        if st.button("Show less", key=f"{state_key}::less"):
+            st.session_state[state_key] = False
+            st.rerun()
+    else:
+        if st.button("Show rest of the answer", key=f"{state_key}::more"):
+            st.session_state[state_key] = True
+            st.rerun()
+
+def slider_with_exact_input(label: str, min_value: int, max_value: int, default: int, help_text: str) -> int:
+    """
+    A slider for quick adjustment, paired with a number input for typing an exact
+    value directly. Both share one session_state value, kept in sync via callbacks.
+    """
+    state_key = f"{label}_value"
+    if state_key not in st.session_state:
+        st.session_state[state_key] = min(max(default, min_value), max_value)
+    # Clamp if the valid range shrank (e.g. corpus got smaller) since the last run.
+    st.session_state[state_key] = min(max(st.session_state[state_key], min_value), max_value)
+
+    slider_key = f"{state_key}_slider"
+    input_key = f"{state_key}_input"
+
+    def _from_slider():
+        st.session_state[state_key] = st.session_state[slider_key]
+
+    def _from_input():
+        st.session_state[state_key] = st.session_state[input_key]
+
+    col_slider, col_input = st.columns([3, 1])
+    with col_slider:
+        st.slider(label, min_value=min_value, max_value=max_value,
+                  value=st.session_state[state_key], step=1, help=help_text,
+                  key=slider_key, on_change=_from_slider)
+    with col_input:
+        st.number_input("Exact value", min_value=min_value, max_value=max_value,
+                        value=st.session_state[state_key], step=1,
+                        key=input_key, on_change=_from_input, label_visibility="collapsed")
+    return st.session_state[state_key]
+
+# -------------------------------------------------------------------------
 # Sidebar Configuration
+# -------------------------------------------------------------------------
 with st.sidebar:
-    st.header("⚙️ Pipeline Configuration")
-    
-    st.markdown("### 🎛️ Retrieval & Pruning")
-    top_k = st.slider("Retrieved Candidates (Top-k)", min_value=3, max_value=15, value=6, step=1,
-                      help="Number of initial candidate chunks retrieved by similarity")
-    keep_k = st.slider("Retained After Pruning (Keep-k)", min_value=1, max_value=6, value=2, step=1,
-                       help="Number of high-utility chunks kept after Information Gain Pruning")
-    use_pruning = st.toggle("Enable IGP Pruning (Novelty)", value=True,
-                            help="When OFF, runs baseline naive RAG without utility filtering")
-    
+    st.header("Pipeline Configuration")
+
+    st.markdown("### Retrieval & Pruning")
+    # Range scales with the indexed corpus -- can't retrieve more chunks than exist.
+    max_k = max(1, len(pipeline.chunks))
+    top_k = slider_with_exact_input(
+        "Retrieved candidates (top-k)", min_value=1, max_value=max_k, default=6,
+        help_text="Number of candidate chunks retrieved by similarity. Used as-is in baseline mode; "
+                   "narrowed down to keep-k by IGP when pruning is enabled."
+    )
+    keep_k = slider_with_exact_input(
+        "Retained after pruning (keep-k)", min_value=1, max_value=max_k, default=2,
+        help_text="Number of high-utility chunks kept after Information Gain Pruning. "
+                   "Has no effect when IGP pruning is off. Values above top-k have no further "
+                   "effect since pruning can't keep more than was retrieved."
+    )
+    use_pruning = st.toggle("Enable IGP pruning (treatment)", value=True,
+                            help="ON: retrieves top-k, then IGP narrows it to keep-k. "
+                                 "OFF: baseline naive RAG — all top-k chunks go to the generator unfiltered.")
+
     st.markdown("---")
-    st.markdown("### 🎯 Confidence Scoring")
-    entropy_scale = st.slider("Entropy Normalization Scale", min_value=0.05, max_value=2.0, value=0.3, step=0.05,
+    st.markdown("### Confidence Scoring")
+    entropy_scale = st.slider("Entropy normalization scale", min_value=0.05, max_value=2.0, value=0.3, step=0.05,
                            help="Reference scale used INSIDE the confidence formula to normalize raw entropy into 0-1. "
                                 "This is a math parameter, not a standalone pass/fail threshold. Default 0.3 sits near "
                                 "Qwen2.5-1.5B's typically observed entropy range (~0.07-0.14) so this component actually "
                                 "varies with answer quality instead of pinning near 1.0 for everything.")
-    confidence_th = st.slider("Confidence Threshold", min_value=0.0, max_value=1.0, value=0.5, step=0.05,
-                               help="The ONLY flagging decision: answer is flagged LOW CONFIDENCE when the single "
+    confidence_th = st.slider("Confidence threshold", min_value=0.0, max_value=1.0, value=0.5, step=0.05,
+                               help="The only flagging decision: the answer is flagged Not Confident when the single "
                                     "combined score falls below this. There is no principled 'correct' value yet -- "
-                                    "it's a placeholder until a real calibration split (docs/ARCHITECTURE.md §3) "
+                                    "it's a placeholder until a real calibration split (docs/ARCHITECTURE.md, Section 3) "
                                     "derives one from labeled correct/incorrect data.")
-    
+
     st.markdown("---")
-    st.markdown("### 📚 Knowledge Base Indexing")
+    st.markdown("### Knowledge Base Indexing")
     st.caption(f"Currently indexed: **{len(pipeline.chunks)} chunks**")
-    
-    with st.expander("Add Custom Documents"):
-        custom_doc = st.text_area("Paste document text:", height=100)
-        if st.button("Index Custom Text", use_container_width=True):
+
+    with st.expander("Add custom documents"):
+        uploaded_files = st.file_uploader(
+            "Upload documents:", type=["txt", "pdf", "docx"], accept_multiple_files=True
+        )
+        if st.button("Index uploaded files", use_container_width=True):
+            if uploaded_files:
+                with st.spinner("Extracting text, chunking & embedding..."):
+                    new_docs = []
+                    for uf in uploaded_files:
+                        try:
+                            new_docs.append(extract_text(uf.getvalue(), uf.name))
+                        except ValueError as e:
+                            st.error(str(e))
+                    if new_docs:
+                        pipeline.index_documents(new_docs)
+                        st.success(f"Indexed {len(new_docs)} file(s) successfully.")
+                        st.rerun()
+            else:
+                st.warning("Upload at least one .txt, .pdf, or .docx file first.")
+
+        st.markdown("---")
+        custom_doc = st.text_area("...or paste document text:", height=100)
+        if st.button("Index custom text", use_container_width=True):
             if custom_doc.strip():
                 with st.spinner("Chunking & embedding..."):
                     pipeline.index_documents([custom_doc])
-                st.success("Indexed successfully!")
+                st.success("Indexed successfully.")
                 st.rerun()
 
-# Main Header (Bright styling for dark/light themes)
-st.markdown('<div class="main-header">🔬 Uncertainty-Aware Evidence Pruning RAG</div>', unsafe_allow_html=True)
-st.markdown(
-    '<div class="sub-header">Review 3 Demo: Information Gain Pruning (Paper A) + Internal Hallucination Signal (Paper B proxy)</div>',
-    unsafe_allow_html=True
+# -------------------------------------------------------------------------
+# Header + query input
+# -------------------------------------------------------------------------
+st.markdown('<div class="main-header">Uncertainty-Aware Evidence Pruning RAG</div>', unsafe_allow_html=True)
+
+question = st.text_input(
+    "Ask a question to the RAG system:",
+    placeholder="e.g., How does IGP prune unhelpful passages?"
 )
 
-# Example questions
-sample_questions = [
-    "What is Information Gain Pruning and why is it needed?",
-    "How does internal signal hallucination detection work without regeneration?",
-    "What is the limitation of naive top-k retrieval in RAG?",
-]
+run_button = st.button("Run Pipeline", type="primary")
 
-selected_sample = st.selectbox("💡 Choose a sample research question:", ["(Type custom question below)"] + sample_questions)
-
-default_text = "" if selected_sample == "(Type custom question below)" else selected_sample
-question = st.text_input("Ask a question to the RAG system:", value=default_text, placeholder="e.g., How does IGP prune unhelpful passages?")
-
-run_button = st.button("🚀 Run Pipeline", type="primary")
-
-# Execute Pipeline & show spinner BEFORE stage sections
 if run_button and question.strip():
-    with st.spinner("Executing: Dense Retrieval ➔ Information Gain Pruning ➔ Generation & Scoring..."):
+    with st.spinner("Running: retrieval, then pruning (if enabled), then generation & scoring..."):
         result = pipeline.run(
             question=question,
             top_k=top_k,
@@ -334,179 +472,181 @@ if run_button and question.strip():
 active_result = st.session_state.get("last_result", None)
 active_question = st.session_state.get("last_question", None)
 
-st.markdown("---")
+# -------------------------------------------------------------------------
+# Section 1: Evidence — Retrieval & Pruning
+# -------------------------------------------------------------------------
+st.markdown('<div class="section-header">Evidence: Retrieval &amp; Pruning</div>', unsafe_allow_html=True)
 
-# -------------------------------------------------------------------------
-# Horizontal Layout for All Pipeline Stages in Order:
-# Col 1: Corpus Inspector (Stage 1 & 2)
-# Col 2: Evidence Inspection (Stage 3 & 4)
-# Col 3: Generation & Uncertainty Flag (Stage 5)
-# -------------------------------------------------------------------------
-col_stage1_2, col_stage3_4, col_stage5 = st.columns([1.1, 1.0, 1.0], gap="large")
+if active_result is not None:
+    result = active_result
+    mode_label = "IGP treatment (pruned)" if use_pruning else "Baseline (unpruned, naive top-k)"
+    st.markdown(
+        f'<div class="section-caption">Mode: <b>{mode_label}</b> &nbsp;|&nbsp; '
+        f'Retrieved: {len(result["retrieved"])} &nbsp;|&nbsp; Sent to generator: {len(result["pruned"])}</div>',
+        unsafe_allow_html=True
+    )
 
-# -------------------------------------------------------------------------
-# Column 1: Stage 1 & Stage 2 Corpus Inspector
-# -------------------------------------------------------------------------
-with col_stage1_2:
-    st.subheader("🔍 Stage 1 & 2: Corpus Inspector")
-    st.caption("Chunking & Embedding Space")
-    
-    chunks = pipeline.chunks
-    word_counts = [len(c.split()) for c in chunks]
-    avg_words = sum(word_counts) / len(word_counts) if word_counts else 0
-    
-    # Metrics Summary
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Total Chunks", len(chunks))
-    m2.metric("Avg Words", f"{avg_words:.1f}")
-    m3.metric("Dim", "384")
-    
-    tab_stage1, tab_stage2 = st.tabs(["📄 Stage 1: Chunks", "🧮 Stage 2: Embeddings"])
-    
-    with tab_stage1:
-        st.markdown("##### 📑 Segmented Text Chunks")
-        chunk_table_data = []
-        for i, c in enumerate(chunks):
-            preview = c[:80].replace("\n", " ") + ("..." if len(c) > 80 else "")
-            chunk_table_data.append({
-                "ID": f"#{i+1}",
-                "Words": len(c.split()),
-                "Preview": preview
-            })
-        st.dataframe(pd.DataFrame(chunk_table_data), use_container_width=True, hide_index=True)
-        
-        if chunks:
-            chunk_to_view = st.selectbox(
-                "Select chunk to view complete text:",
-                options=list(range(len(chunks))),
-                format_func=lambda i: f"Chunk #{i+1} ({len(chunks[i].split())} words)"
-            )
-            st.text_area("Chunk Content:", value=chunks[chunk_to_view], height=110, disabled=True)
-        st.caption("ℹ️ **Stage 1 (Text Chunking):** Documents are segmented using sliding window token chunking with overlap.")
+    for idx, chunk in enumerate(result["retrieved"]):
+        is_kept = chunk in result["pruned"]
+        score = result["scores"][idx] if idx < len(result["scores"]) else 0.0
 
-    with tab_stage2:
-        embeddings, norms, top_similar_info = compute_corpus_stats(tuple(chunks))
-        
-        query_emb = None
-        retrieved_chunks = None
-        pruned_chunks = None
-        if active_result and active_question:
-            query_emb = get_embeddings_for_chunks([active_question])[0]
-            retrieved_chunks = active_result.get("retrieved", [])
-            pruned_chunks = active_result.get("pruned", [])
-            
-        fig = build_plotly_scatter(
-            chunks=chunks,
-            embeddings=embeddings,
-            query_text=active_question,
-            query_emb=query_emb,
-            retrieved_chunks=retrieved_chunks,
-            pruned_chunks=pruned_chunks
+        if use_pruning:
+            badge_class = "badge-kept" if is_kept else "badge-pruned"
+            row_class = "chunk-row-kept" if is_kept else "chunk-row-pruned"
+            badge_text = "KEPT BY IGP" if is_kept else "PRUNED BY IGP"
+        else:
+            badge_class = "badge-neutral"
+            row_class = "chunk-row-neutral"
+            badge_text = "RETRIEVED (no pruning applied)"
+
+        st.markdown(
+            f'<div class="{row_class}"><span class="{badge_class}">{badge_text}</span>'
+            f'&nbsp;&nbsp;<b>Chunk #{idx + 1}</b> &nbsp; score: <code>{score:.4f}</code></div>',
+            unsafe_allow_html=True
         )
-        if fig is not None:
-            st.plotly_chart(fig, use_container_width=True)
-        else:
-            coords, _ = project_embeddings_2d(embeddings)
-            df_scatter = pd.DataFrame(coords, columns=["PC1", "PC2"])
-            st.scatter_chart(df_scatter, x="PC1", y="PC2")
-            
-        with st.expander("📊 Embedding Norms & Cosine Similarity"):
-            emb_table_data = []
-            for i, c in enumerate(chunks):
-                match_id, match_sim = top_similar_info[i]
-                emb_table_data.append({
-                    "ID": f"#{i+1}",
-                    "L2 Norm": f"{norms[i]:.3f}",
-                    "Nearest": f"#{match_id}",
-                    "Max Sim": f"{match_sim:.3f}"
-                })
-            st.dataframe(pd.DataFrame(emb_table_data), use_container_width=True, hide_index=True)
-            st.caption("💡 Vector L2 Norm $\\approx 1.000$ confirms vectors are on unit hypersphere $\\mathbb{S}^{d-1}$. Inner Product = Cosine Similarity.")
+
+        with st.expander("View chunk text", expanded=is_kept):
+            st.write(chunk)
+            if use_pruning:
+                st.info(f"Information Gain (utility delta): `{score:.4f}`")
+            else:
+                st.caption(f"Cosine similarity: `{score:.4f}`")
+else:
+    st.info("Enter a question above and click **Run Pipeline** to retrieve evidence and, if IGP is enabled, prune it.")
 
 # -------------------------------------------------------------------------
-# Column 2: Stage 3 & Stage 4 Evidence Inspection
+# Section 2: Generated Answer & Confidence Signal
 # -------------------------------------------------------------------------
-with col_stage3_4:
-    st.subheader("📄 Stage 3 & 4: Evidence Inspection")
-    if active_result is not None:
-        result = active_result
-        mode_label = "IGP Treatment (Pruned)" if use_pruning else "Baseline (Unpruned)"
-        st.caption(f"Retrieval Mode: **{mode_label}** | Retrieved: {len(result['retrieved'])} | Retained: {len(result['pruned'])}")
-        
-        for idx, chunk in enumerate(result["retrieved"]):
-            is_kept = chunk in result["pruned"]
-            score = result["scores"][idx] if idx < len(result["scores"]) else 0.0
-            
-            badge = "✅ KEPT BY IGP" if is_kept else "❌ PRUNED BY IGP"
-            header_text = f"Chunk #{idx + 1} — {badge} ({score:.4f})"
-            
-            with st.expander(header_text, expanded=is_kept):
-                st.write(chunk)
-                if use_pruning:
-                    st.info(f"**Information Gain (Utility Δ):** `{score:.4f}`")
-                else:
-                    st.caption(f"Cosine Similarity: `{score:.4f}`")
+st.markdown('<div class="section-header">Answer &amp; Confidence Signal</div>', unsafe_allow_html=True)
+
+if active_result is not None:
+    result = active_result
+
+    with st.container(border=True):
+        render_expandable_text("Generated answer", result["answer"])
+
+    score_pct = result["combined_score"] * 100
+    risk_pct = result["hallucination_risk"] * 100
+    status_line = f"**{result['flag']}** — combined score `{result['combined_score']:.3f}` ({score_pct:.1f}% confidence, {risk_pct:.1f}% risk)"
+    if result["is_low_confidence"]:
+        st.error(status_line)
     else:
-        st.info("👈 Enter a question above and click **🚀 Run Pipeline** to execute Stage 3 (Retrieval) & Stage 4 (IGP Pruning).")
+        st.success(status_line)
+
+    m1, m2, m3 = st.columns(3)
+    with m1:
+        st.metric(
+            label="Entropy",
+            value=f"{result['entropy']:.3f}",
+            help="Diagnostic input to the formula -- not itself a flagging threshold"
+        )
+    with m2:
+        st.metric(
+            label="Consistency",
+            value=f"{result['consistency']:.3f}",
+            help="Diagnostic input to the formula -- not itself a flagging threshold"
+        )
+    with m3:
+        st.metric(
+            label="Combined score",
+            value=f"{result['combined_score']:.3f}",
+            delta=f"Threshold {confidence_th}",
+            delta_color="normal" if not result["is_low_confidence"] else "inverse"
+        )
+
+    with st.expander("Consistency check details"):
+        render_expandable_text("Primary sample", result["answer"])
+        render_expandable_text("Second sample (low-temperature)", result["sample2"])
+        st.caption("Cosine similarity measures semantic preservation between the two samples.")
+        st.markdown("---")
+        st.markdown(
+            "**Formula:**  \n"
+            r"$\text{Score} = 0.5 \times \text{NormEntropyConf} + 0.5 \times \text{Consistency}$  \n"
+            f"- Norm entropy confidence: `{max(0.0, min(1.0, 1.0 - (result['entropy'] / (2.0 * max(entropy_scale, 1e-5))))):.3f}`  \n"
+            f"- Semantic consistency: `{result['consistency']:.3f}`  \n"
+            f"- Flagged Not Confident when combined score < **{confidence_th}** (the only decision rule -- "
+            "not a separate check on entropy or consistency individually)"
+        )
+else:
+    st.info("Enter a question above and click **Run Pipeline** to generate an answer and compute the confidence signal.")
 
 # -------------------------------------------------------------------------
-# Column 3: Stage 5 Generation & Uncertainty Flag
+# Section 3: Corpus & Embedding Inspector
 # -------------------------------------------------------------------------
-with col_stage5:
-    st.subheader("💬 Stage 5: Generation & Flag")
-    if active_result is not None:
-        result = active_result
-        
-        # Answer Box
-        st.markdown("**Generated Answer:**")
-        st.success(result["answer"])
-        
-        # Confidence Signal Badge & Combined Score
-        st.markdown("**Hallucination Signal Status:**")
-        score_pct = result["combined_score"] * 100
-        risk_pct = result["hallucination_risk"] * 100
-        if result["is_low_confidence"]:
-            st.error(f"### {result['flag']}  \n**Combined Score:** `{result['combined_score']:.3f}` ({score_pct:.1f}% confidence | {risk_pct:.1f}% risk)")
-        else:
-            st.success(f"### {result['flag']}  \n**Combined Score:** `{result['combined_score']:.3f}` ({score_pct:.1f}% confidence | {risk_pct:.1f}% risk)")
-            
-        # Metrics Breakdown
-        m1, m2, m3 = st.columns(3)
-        with m1:
-            st.metric(
-                label="Entropy",
-                value=f"{result['entropy']:.3f}",
-                help="Diagnostic input to the formula -- not itself a flagging threshold"
-            )
-        with m2:
-            st.metric(
-                label="Consistency",
-                value=f"{result['consistency']:.3f}",
-                help="Diagnostic input to the formula -- not itself a flagging threshold"
-            )
-        with m3:
-            st.metric(
-                label="Combined",
-                value=f"{result['combined_score']:.3f}",
-                delta=f"Threshold {confidence_th}",
-                delta_color="normal" if not result["is_low_confidence"] else "inverse"
-            )
+st.markdown('<div class="section-header">Corpus &amp; Embedding Inspector</div>', unsafe_allow_html=True)
+st.markdown('<div class="section-caption">Underlying chunking and embedding space this pipeline retrieves from.</div>', unsafe_allow_html=True)
 
-        with st.expander("🔍 Consistency Details"):
-            st.markdown(f"**Primary Sample:** {result['answer']}")
-            st.markdown(f"**2nd Sample (Low-Temp):** {result['sample2']}")
-            st.caption("Cosine similarity measures semantic preservation between samples.")
-            st.markdown("---")
-            st.markdown(
-                "**Formula:**  \n"
-                r"$\text{Score} = 0.5 \times \text{NormEntropyConf} + 0.5 \times \text{Consistency}$  \n"
-                f"- Norm Entropy Conf: `{max(0.0, min(1.0, 1.0 - (result['entropy'] / (2.0 * max(entropy_scale, 1e-5))))):.3f}`  \n"
-                f"- Semantic Consistency: `{result['consistency']:.3f}`  \n"
-                f"- Flagged when combined score < **{confidence_th}** (this is the only decision rule -- "
-                "not a separate check on entropy or consistency individually)"
-            )
+chunks = pipeline.chunks
+word_counts = [len(c.split()) for c in chunks]
+avg_words = sum(word_counts) / len(word_counts) if word_counts else 0
+
+m1, m2, m3 = st.columns(3)
+m1.metric("Total chunks", len(chunks))
+m2.metric("Avg words / chunk", f"{avg_words:.1f}")
+m3.metric("Embedding dim", "384")
+
+tab_chunks, tab_embeddings = st.tabs(["Chunks", "Embeddings"])
+
+with tab_chunks:
+    st.markdown("##### Segmented text chunks")
+    chunk_table_data = []
+    for i, c in enumerate(chunks):
+        preview = c[:80].replace("\n", " ") + ("..." if len(c) > 80 else "")
+        chunk_table_data.append({
+            "ID": f"#{i+1}",
+            "Words": len(c.split()),
+            "Preview": preview
+        })
+    st.dataframe(pd.DataFrame(chunk_table_data), use_container_width=True, hide_index=True)
+
+    if chunks:
+        chunk_to_view = st.selectbox(
+            "Select chunk to view complete text:",
+            options=list(range(len(chunks))),
+            format_func=lambda i: f"Chunk #{i+1} ({len(chunks[i].split())} words)"
+        )
+        st.text_area("Chunk content:", value=chunks[chunk_to_view], height=250, disabled=True)
+    st.caption("Stage 1 (text chunking): documents are segmented using sliding-window word chunking with overlap.")
+
+with tab_embeddings:
+    embeddings, norms, top_similar_info = compute_corpus_stats(tuple(chunks))
+
+    query_emb = None
+    retrieved_chunks = None
+    pruned_chunks = None
+    if active_result and active_question:
+        query_emb = get_embeddings_for_chunks([active_question])[0]
+        retrieved_chunks = active_result.get("retrieved", [])
+        pruned_chunks = active_result.get("pruned", [])
+
+    fig = build_plotly_scatter(
+        chunks=chunks,
+        embeddings=embeddings,
+        query_text=active_question,
+        query_emb=query_emb,
+        retrieved_chunks=retrieved_chunks,
+        pruned_chunks=pruned_chunks,
+        use_pruning=use_pruning
+    )
+    if fig is not None:
+        st.plotly_chart(fig, use_container_width=True)
     else:
-        st.info("👈 Enter a question above and click **🚀 Run Pipeline** to generate answer & calculate uncertainty signals.")
+        coords, _ = project_embeddings_2d(embeddings)
+        df_scatter = pd.DataFrame(coords, columns=["PC1", "PC2"])
+        st.scatter_chart(df_scatter, x="PC1", y="PC2")
+
+    with st.expander("Embedding norms & cosine similarity"):
+        emb_table_data = []
+        for i, c in enumerate(chunks):
+            match_id, match_sim = top_similar_info[i]
+            emb_table_data.append({
+                "ID": f"#{i+1}",
+                "L2 norm": f"{norms[i]:.3f}",
+                "Nearest": f"#{match_id}",
+                "Max sim": f"{match_sim:.3f}"
+            })
+        st.dataframe(pd.DataFrame(emb_table_data), use_container_width=True, hide_index=True)
+        st.caption("Vector L2 norm ≈ 1.000 confirms vectors are on the unit hypersphere. Inner product = cosine similarity.")
 
 st.markdown("---")
 st.caption("BCSE497J Project Review 3 — VIT Final Year Computer Science Project")
