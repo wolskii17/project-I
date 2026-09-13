@@ -68,7 +68,17 @@ def ask(
     question: str = typer.Argument(..., help="Question to ask the system"),
     top_k: int = typer.Option(10, "--top-k", "-k", help="Candidate chunks to retrieve initially"),
     keep_k: int = typer.Option(3, "--keep-k", "-m", help="Chunks to retain after IGP pruning"),
-    no_prune: bool = typer.Option(False, "--no-prune", help="Run baseline without IGP pruning")
+    no_prune: bool = typer.Option(False, "--no-prune", help="Run baseline without IGP pruning"),
+    entropy_scale: float = typer.Option(
+        0.3, "--entropy-scale",
+        help="Normalization scale for token entropy inside the confidence formula (NOT a standalone flagging threshold). "
+             "0.3 is chosen to sit near Qwen2.5-1.5B's typically observed entropy range (~0.07-0.14) at temperature 0.3, "
+             "so this component actually varies with the answer instead of pinning near 1.0 for everything."
+    ),
+    confidence_threshold: float = typer.Option(
+        0.5, "--confidence-threshold", "-c",
+        help="Flag LOW CONFIDENCE when the combined score falls below this. Placeholder until a real calibration split picks a principled value -- see docs/ARCHITECTURE.md Section 3."
+    )
 ):
     """
     Queries the RAG pipeline and prints evidence, answer, and confidence calibration.
@@ -87,7 +97,9 @@ def ask(
             question=question,
             top_k=top_k,
             keep_k=keep_k,
-            use_pruning=not no_prune
+            use_pruning=not no_prune,
+            entropy_scale=entropy_scale,
+            confidence_threshold=confidence_threshold
         )
 
     # 1. Evidence Table
@@ -115,9 +127,9 @@ def ask(
     score_pct = result["combined_score"] * 100
     risk_pct = result["hallucination_risk"] * 100
     confidence_body = (
-        f"Predictive Token Entropy : [bold]{result['entropy']:.4f}[/bold] (Threshold: 2.0)\n"
-        f"Semantic Consistency    : [bold]{result['consistency']:.4f}[/bold] (Threshold: 0.85)\n"
-        f"Combined Flag Score     : [bold]{result['combined_score']:.4f}[/bold] ({score_pct:.1f}% confidence | {risk_pct:.1f}% risk)\n"
+        f"Predictive Token Entropy : [bold]{result['entropy']:.4f}[/bold] (diagnostic input, not a threshold itself)\n"
+        f"Semantic Consistency    : [bold]{result['consistency']:.4f}[/bold] (diagnostic input, not a threshold itself)\n"
+        f"Combined Confidence     : [bold]{result['combined_score']:.4f}[/bold] vs. threshold [bold]{confidence_threshold}[/bold] ({score_pct:.1f}% confidence | {risk_pct:.1f}% risk)\n"
         f"Signal Flag             : [{flag_color}]{result['flag']}[/{flag_color}]"
     )
     console.print(Panel(confidence_body, title=f"[bold {flag_color}]Confidence Calibration[/bold {flag_color}]", expand=False))

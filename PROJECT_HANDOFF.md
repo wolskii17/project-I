@@ -1,37 +1,37 @@
 # Session Handoff
 
-**If you are a new Claude instance picking this up: read `CLAUDE.md` at the repo root first.** It's the primary reference and links to `docs/PROJECT_SPEC.md` (what/why), `docs/ARCHITECTURE.md` (how), and `docs/LITERATURE_REVIEW.md` (full 17-paper review) for full detail. This file is *not* authoritative — it's a disposable per-session note rewritten at the end of each session. If anything here conflicts with `docs/`, trust `docs/`.
+**If you are a new Claude instance picking this up: read `CLAUDE.md` at the repo root first.** It's the primary reference and links to `docs/PROJECT_SPEC.md` (what/why), `docs/ARCHITECTURE.md` (how, including current implementation status in §7), and `docs/LITERATURE_REVIEW.md` (full 17-paper review) for full detail. This file is *not* authoritative — it's a disposable per-session note rewritten at the end of each session. If anything here conflicts with `docs/`, trust `docs/`.
 
 This file's only job: tell the next session what happened last time and what to do next, without re-explaining anything already captured in `docs/`.
 
 ---
 
-## State as of end of session, 2026-08-19
+## State as of end of session, 2026-09-13
 
-**This session was almost entirely Review 2 prep, not pipeline code.** No pipeline code was written. The concrete outputs:
+**This session's big event: the second teammate's independent codebase surfaced and got merged in.** He'd been building against a separate GitHub repo (`Kailash-Murali/project-I`) without this session's prior knowledge. The project went from "docs only, no pipeline code" to "a working, GPU-tested, end-to-end RAG pipeline" in one session. Concrete history:
 
-1. **Literature review completed** — 17 papers (Review 2 required a minimum of 15), now canonical in the new `docs/LITERATURE_REVIEW.md`. `docs/PROJECT_SPEC.md` §3–4 was trimmed to point there instead of duplicating the list.
-2. **Review 2 presentation materials** — in `presentation/`:
-   - `IGP-RAG_Field_Notes.pdf` and `Review2_Presentation.pptx` were generated locally (headless-Chrome PDF render + `python-pptx` deck). **The user was not satisfied with their visual quality** — treat these as superseded, not final.
-   - `presentation/prompt.md` — a self-contained handoff prompt written for a *separate* Claude Desktop session (assumes zero codebase access) to regenerate a proper book-style PDF (cover page, hyperlinked TOC with page numbers, matching a reference-style example the user supplied) and a better-designed PPTX. **This is the actual intended path to the final versions of both deliverables.** If the user reports back with output from that session, this repo's docs don't need updating unless it surfaces a factual correction — those files aren't part of the `docs/` source-of-truth system.
-3. **`TEAMMATE_HANDOFF_PROMPT.md`** (repo root) — a separate onboarding prompt for the second teammate's own fresh Claude session. Different from `presentation/prompt.md` — this one is general project context + tutor-mode instructions, not deliverable-generation instructions.
-4. **Doc housekeeping** — `docs/LITERATURE_REVIEW.md` created; `docs/PROJECT_SPEC.md`, `docs/ARCHITECTURE.md`, `CLAUDE.md`, `docs/CHANGELOG.md` all updated to reference the new file and the new `presentation/` folder. See the 2026-08-19 changelog entry for full detail.
+1. **Merged** `Kailash-Murali/project-I` into this repo (`git merge --allow-unrelated-histories`, one `.gitignore` conflict resolved by unioning both rule sets). New `backend/`, `frontend/`, `indexes/` top-level directories now exist. `backend/` is the real, actively-developed codebase going forward — see `docs/ARCHITECTURE.md` §6–7.
+2. **Reviewed the merged code for correctness** against `docs/ARCHITECTURE.md`. Chunking/embedding/retrieval matched the docs correctly. Found and fixed a real bug: `backend/src/pruner.py`'s Information Gain Pruning scorer was computing teacher-forced *prompt perplexity* instead of *generated-answer confidence* — it didn't test what IGP is supposed to test. Rewrote it to greedily generate a short draft answer with/without each chunk and score the generated tokens' log-probability, matching the documented algorithm exactly. **Committed** (`32a8e42`).
+3. **Flagged, not yet resolved:** `backend/README.md` described a native-Windows dev workflow; this team already has a documented, unfixable native-Windows DLL crash for the exact package combination this app imports (`docs/ARCHITECTURE.md` §4.1). Added a warning to `backend/README.md` pointing there. **Unconfirmed whether the second teammate has actually migrated to WSL2 or even seen this warning yet** — worth checking with him directly, not just assuming the committed warning was read.
+4. **User then actually ran the fixed pipeline for real** (in WSL2, on the RTX 3050 Ti, with the real Qwen2.5-1.5B-Instruct model) and reported results back across a few manual test questions:
+   - The IGP fix correctly identified and pruned a genuinely irrelevant chunk in one test.
+   - The model correctly abstained (didn't hallucinate a fabricated number) on two out-of-corpus questions — good sign for the base model, but it means **none of the manual tests so far have produced an actual wrong answer**, so the confidence signal's core job (flagging bad answers) remains empirically unverified. This needs the real evaluation set + calibration to actually test, not more manual prompting.
+5. **Found and fixed a second real bug** while investigating why moving one UI slider broke everything: the confidence flag was computed as `(entropy > entropy_threshold) OR (consistency < consistency_threshold)` — two independently-ORed raw thresholds — while a separate, unused `combined_score` was displayed but never actually used for the flag decision. This didn't match `docs/ARCHITECTURE.md` §3's documented single-threshold design (`flagged ⇔ combined_confidence < threshold`). **Refactored** `generate_with_confidence()`, `Pipeline.run()`, `cli.py`, and `app.py` to use one `confidence_threshold` compared against the one combined score; `entropy_scale` now exists purely as a normalization parameter inside the formula, not a second flagging trigger. CLI gained `--entropy-scale` and `--confidence-threshold` flags for direct testing.
+6. **Changed `entropy_scale` default from 2.0 to 0.3** — the user's own three real test runs showed Qwen2.5-1.5B's actual entropy sits around 0.07–0.14, far below the old default of 2.0, which meant the entropy component of the confidence score was pinned near 1.0 for every answer regardless of quality (contributing nothing). 0.3 sits near the real observed range so it can actually vary.
+7. **Deleted** `backend/test_pruner_smoke.py` (a smoke-test script written earlier this session, superseded once the real end-to-end test on real hardware succeeded) — it was never committed, so no git action was needed.
 
-**Uncommitted changes sitting in the working tree** (as of this writing — check `git status` before assuming this is still current):
-- `CLAUDE.md` — team-background line edited (dropped "near-zero prior ML background" phrasing).
-- `src/tutorial_01_embeddings_faiss.py`, `src/tutorial_02_quantized_generation.py` — deleted. **Not independently confirmed whether these were actually run to completion first** — ask the user before assuming Week 1–2 tutorial work is done.
-- All the new/modified doc files from this session, plus `presentation/` and `TEAMMATE_HANDOFF_PROMPT.md` (untracked).
-- Nothing was committed this session — the user hasn't asked for a commit yet.
+**Uncommitted as of this writing** (check `git status` to confirm still current): the confidence-threshold refactor and the `entropy_scale` default change (items 5–6 above) — touches `backend/app.py`, `backend/cli.py`, `backend/src/generator.py`, `backend/src/pipeline.py`. **Not yet logged in `docs/CHANGELOG.md` either.** The user asked for the `entropy_scale` change and this handoff in the same breath and hadn't yet said whether to commit/log it — that's the first thing to resolve.
 
-**What has NOT been done yet (unchanged from before this session):**
-- No pipeline code written (chunking/embedding/retrieval/pruning/generation stages are all unbuilt).
-- No evaluation set started.
-- **Recent-news topic for the custom domain corpus is still not chosen** — this remains the most concrete unblocked next step if the user wants dataset-track progress in parallel with pipeline code.
+## What has NOT been done yet
+- No evaluation set started — still blocks real threshold calibration (`docs/ARCHITECTURE.md` §3).
+- Recent-news topic for the custom domain corpus — still not chosen.
+- `frontend/` (Figma Make scaffold) — still not wired to the backend; Streamlit remains the real demo.
+- The second teammate has not been walked through the pruner fix, the threshold refactor, or the WSL2 warning by anyone — all of this exists only in this local repo's git history, not pushed anywhere he can see it yet (no push access from this session).
 
 ## Natural next steps (offer, don't assume)
-1. **Ask whether Review 2 already happened** and how it went — this session's work was explicitly prep for it; the outcome (panel feedback, any scope changes) should get folded into `docs/` if there's anything new.
-2. Ask whether to **commit** the pending doc changes (and decide what to do about the deleted tutorial scripts / edited `CLAUDE.md` line) — nothing has been committed yet.
-3. Pick the recent-news event/topic for the custom domain corpus (`docs/PROJECT_SPEC.md` §5 has the selection criteria).
-4. Start building the baseline RAG pipeline (chunking → embedding → indexing → retrieval → generation, no pruning/confidence yet) per the Week 3–4 milestone in `docs/PROJECT_SPEC.md` §8 — this is the first actual pipeline code the project needs, and hasn't been started at all yet despite being scheduled for weeks ago.
+1. **Commit the pending confidence-threshold refactor** and log both it and the `entropy_scale` change in `docs/CHANGELOG.md` — straightforward, just needs the go-ahead.
+2. **Decide how to get all of this back to the second teammate** — push this merged `main` somewhere he can pull, or hand him a patch/PR. He doesn't know about the merge, the pruner fix, or the threshold refactor yet.
+3. **Run the "force a hallucination" test** that was proposed but not yet executed — a question specific enough to tempt the model into a confident wrong guess (not an obvious refusal case), to get the first real evidence of whether the confidence signal catches an actual bad answer. All three manual tests so far were answered correctly/appropriately, so this remains untested.
+4. Pick the recent-news topic and/or start real evaluation-set construction (`docs/PROJECT_SPEC.md` §5) — this unblocks the calibration work in `docs/ARCHITECTURE.md` §3, which is the biggest remaining gap between the current demo and the project's actual documented methodology.
 
 Ask which the user wants to do rather than picking for them.

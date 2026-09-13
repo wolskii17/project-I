@@ -101,17 +101,42 @@ def generate_single_sample(
     return answer, float(token_entropy)
 
 def generate_with_confidence(
-    question: str, 
-    context_chunks: list[str], 
-    model, 
+    question: str,
+    context_chunks: list[str],
+    model,
     tokenizer,
-    entropy_threshold: float = 2.0,
-    consistency_threshold: float = 0.85
+    entropy_scale: float = 0.3,
+    confidence_threshold: float = 0.5
 ) -> dict:
     """
     1. Generates the primary answer + calculates token-level predictive entropy.
     2. Generates a 2nd low-temp sample to measure semantic consistency.
-    3. Flags whether the answer has high confidence or potential hallucination.
+    3. Combines both into ONE confidence score and flags against ONE threshold.
+
+    Per docs/ARCHITECTURE.md Section 3, the flagging rule is:
+        confidence = 0.5 * normalized(entropy) + 0.5 * consistency
+        flagged  <=>  confidence < confidence_threshold
+    NOT two independently-ORed raw thresholds -- ORing "entropy too high" with
+    "consistency too low" means either signal alone can trip the flag regardless
+    of the other, which doesn't match the single-combined-score design and makes
+    the flag rate impossible to reason about when tuning one slider at a time.
+
+    `entropy_scale` is a normalization parameter only (it sets what raw entropy
+    value maps to "0.5 confidence" inside the formula) -- it is NOT itself a
+    pass/fail threshold. Default 0.3 was chosen from real observed entropy on
+    Qwen2.5-1.5B-Instruct at temperature 0.3 (~0.07-0.14 across manual test
+    runs) -- the previous default of 2.0 was far larger than any entropy this
+    model actually produces here, so norm_entropy_conf pinned near 1.0 for
+    every answer regardless of quality, making entropy contribute nothing to
+    the combined score in practice. 0.3 sits in the range the model actually
+    produces, so this component can actually vary and matter. Still just a
+    reasonable placeholder, not a calibrated value.
+
+    `confidence_threshold` defaults to 0.5 as a placeholder for demo purposes
+    only. There is no principled "optimal" value until it's derived from a real
+    calibration split (docs/ARCHITECTURE.md Section 3: reserve ~15-20% of the
+    evaluation set, run the baseline pipeline on it, pick the threshold via
+    ROC/Youden's J against actual correct/incorrect labels, then freeze it).
     """
     context_block = "\n\n".join(context_chunks) if context_chunks else "No supporting context retrieved."
     prompt = (
@@ -119,32 +144,33 @@ def generate_with_confidence(
         f"Context:\n{context_block}\n\n"
         f"Question: {question}\nAnswer:"
     )
-    
+
     # Sample 1: primary answer and entropy
     answer1, entropy = generate_single_sample(prompt, model, tokenizer, temperature=0.3)
-    
+
     # Sample 2: consistency check sample
     answer2, _ = generate_single_sample(prompt, model, tokenizer, temperature=0.3)
-    
+
     # Semantic consistency using sentence embedding similarity
     embed_model = get_embedder()
     emb1 = embed_model.encode([answer1], normalize_embeddings=True)
     emb2 = embed_model.encode([answer2], normalize_embeddings=True)
     consistency = float(util.cos_sim(emb1, emb2)[0][0])
-    
+
     # Normalized confidence components (bounded [0.0, 1.0])
-    # Entropy: 0 at 2 * threshold, 0.5 at threshold, 1.0 at 0 entropy
-    norm_entropy_conf = max(0.0, min(1.0, 1.0 - (entropy / (2.0 * max(entropy_threshold, 1e-5)))))
+    # Entropy: 0 at 2 * entropy_scale, 0.5 at entropy_scale, 1.0 at 0 entropy
+    norm_entropy_conf = max(0.0, min(1.0, 1.0 - (entropy / (2.0 * max(entropy_scale, 1e-5)))))
     norm_consist_conf = max(0.0, min(1.0, consistency))
-    
+
     # Combined confidence score and hallucination risk score
     combined_score = round(0.5 * norm_entropy_conf + 0.5 * norm_consist_conf, 4)
     hallucination_risk = round(1.0 - combined_score, 4)
 
-    # Flag determination
-    is_uncertain = (entropy > entropy_threshold) or (consistency < consistency_threshold)
+    # Single-threshold flag determination -- the only decision rule, matching
+    # docs/ARCHITECTURE.md Section 3 exactly.
+    is_uncertain = combined_score < confidence_threshold
     flag = "⚠️ LOW CONFIDENCE — possible hallucination" if is_uncertain else "✅ HIGH CONFIDENCE"
-    
+
     return {
         "answer": answer1,
         "sample2": answer2,

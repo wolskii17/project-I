@@ -62,8 +62,8 @@ class Pipeline:
         top_k: int = 10,
         keep_k: int = 3,
         use_pruning: bool = True,
-        entropy_threshold: float = 2.0,
-        consistency_threshold: float = 0.85
+        entropy_scale: float = 0.3,
+        confidence_threshold: float = 0.5
     ) -> dict:
         """
         Executes the full RAG pipeline for a given query:
@@ -92,7 +92,8 @@ class Pipeline:
                 "combined_score": 0.0,
                 "hallucination_risk": 1.0,
                 "flag": "⚠️ LOW CONFIDENCE — no evidence",
-                "is_low_confidence": True
+                "is_low_confidence": True,
+                "confidence_threshold": confidence_threshold
             }
 
         # 2. Evidence Pruning (Stage 4)
@@ -121,8 +122,8 @@ class Pipeline:
             context_chunks=active_context,
             model=model,
             tokenizer=tokenizer,
-            entropy_threshold=entropy_threshold,
-            consistency_threshold=consistency_threshold
+            entropy_scale=entropy_scale,
+            confidence_threshold=confidence_threshold
         )
 
         return {
@@ -138,5 +139,6 @@ class Pipeline:
             "hallucination_risk": gen_result["hallucination_risk"],
             "flag": gen_result["flag"],
             "is_low_confidence": gen_result["is_low_confidence"],
+            "confidence_threshold": confidence_threshold,
             "use_pruning": use_pruning
         }

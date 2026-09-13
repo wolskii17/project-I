@@ -271,11 +271,17 @@ with st.sidebar:
                             help="When OFF, runs baseline naive RAG without utility filtering")
     
     st.markdown("---")
-    st.markdown("### 🎯 Calibration Thresholds")
-    entropy_th = st.slider("Entropy Threshold", min_value=0.0, max_value=3.0, value=2.0, step=0.1,
-                           help="Predictive entropy higher than this flags high uncertainty")
-    consistency_th = st.slider("Consistency Threshold", min_value=0.5, max_value=1.0, value=0.85, step=0.05,
-                               help="Cosine similarity between 2 samples lower than this indicates inconsistency")
+    st.markdown("### 🎯 Confidence Scoring")
+    entropy_scale = st.slider("Entropy Normalization Scale", min_value=0.05, max_value=2.0, value=0.3, step=0.05,
+                           help="Reference scale used INSIDE the confidence formula to normalize raw entropy into 0-1. "
+                                "This is a math parameter, not a standalone pass/fail threshold. Default 0.3 sits near "
+                                "Qwen2.5-1.5B's typically observed entropy range (~0.07-0.14) so this component actually "
+                                "varies with answer quality instead of pinning near 1.0 for everything.")
+    confidence_th = st.slider("Confidence Threshold", min_value=0.0, max_value=1.0, value=0.5, step=0.05,
+                               help="The ONLY flagging decision: answer is flagged LOW CONFIDENCE when the single "
+                                    "combined score falls below this. There is no principled 'correct' value yet -- "
+                                    "it's a placeholder until a real calibration split (docs/ARCHITECTURE.md §3) "
+                                    "derives one from labeled correct/incorrect data.")
     
     st.markdown("---")
     st.markdown("### 📚 Knowledge Base Indexing")
@@ -319,8 +325,8 @@ if run_button and question.strip():
             top_k=top_k,
             keep_k=keep_k,
             use_pruning=use_pruning,
-            entropy_threshold=entropy_th,
-            consistency_threshold=consistency_th
+            entropy_scale=entropy_scale,
+            confidence_threshold=confidence_th
         )
         st.session_state["last_result"] = result
         st.session_state["last_question"] = question
@@ -470,23 +476,22 @@ with col_stage5:
             st.metric(
                 label="Entropy",
                 value=f"{result['entropy']:.3f}",
-                delta=f"Th: {entropy_th}",
-                delta_color="inverse"
+                help="Diagnostic input to the formula -- not itself a flagging threshold"
             )
         with m2:
             st.metric(
                 label="Consistency",
                 value=f"{result['consistency']:.3f}",
-                delta=f"Th: {consistency_th}"
+                help="Diagnostic input to the formula -- not itself a flagging threshold"
             )
         with m3:
             st.metric(
                 label="Combined",
                 value=f"{result['combined_score']:.3f}",
-                delta=f"{score_pct:.1f}% Conf",
+                delta=f"Threshold {confidence_th}",
                 delta_color="normal" if not result["is_low_confidence"] else "inverse"
             )
-            
+
         with st.expander("🔍 Consistency Details"):
             st.markdown(f"**Primary Sample:** {result['answer']}")
             st.markdown(f"**2nd Sample (Low-Temp):** {result['sample2']}")
@@ -495,8 +500,10 @@ with col_stage5:
             st.markdown(
                 "**Formula:**  \n"
                 r"$\text{Score} = 0.5 \times \text{NormEntropyConf} + 0.5 \times \text{Consistency}$  \n"
-                f"- Norm Entropy Conf: `{max(0.0, min(1.0, 1.0 - (result['entropy'] / (2.0 * max(entropy_th, 1e-5))))):.3f}`  \n"
-                f"- Semantic Consistency: `{result['consistency']:.3f}`"
+                f"- Norm Entropy Conf: `{max(0.0, min(1.0, 1.0 - (result['entropy'] / (2.0 * max(entropy_scale, 1e-5))))):.3f}`  \n"
+                f"- Semantic Consistency: `{result['consistency']:.3f}`  \n"
+                f"- Flagged when combined score < **{confidence_th}** (this is the only decision rule -- "
+                "not a separate check on entropy or consistency individually)"
             )
     else:
         st.info("👈 Enter a question above and click **🚀 Run Pipeline** to generate answer & calculate uncertainty signals.")
