@@ -26,12 +26,27 @@ This corpus now covers five cases:
      memo that supersedes two facts from the original Kinaxis posting.
   3. gross topic-irrelevant distractors (Q3, Q4) -- the original easy case,
      kept for continuity with the 2026-09-13 result.
-  4. out-of-corpus abstention (Q9) -- nothing in the corpus answers it.
+  4. genuinely unanswerable / fabrication test (Q9) -- asks for a specific
+     detail (an HR contact's phone extension) that exists nowhere, not in
+     this corpus and not in general knowledge, so any confident specific
+     answer is unambiguous hallucination. Deliberately NOT a
+     pretraining-answerable question like "what is the capital of
+     Australia?" (this file's original Q9, corrected 2026-09-14 -- see
+     docs/CHANGELOG.md): a model correctly answering that from memory isn't
+     hallucinating, so a question like that can never demonstrate whether
+     this signal catches real fabrication, only whether the model happens to
+     know trivia. This case can.
   5. cross-entity aggregation (Q10) -- a question whose correct answer
      legitimately spans three different documents, used to check whether
      keep_k is large enough to avoid discarding real information (the
      honest failure mode of over-aggressive pruning, tested deliberately
      instead of found by accident).
+
+Also records docs/PROJECT_SPEC.md Section 7's "Token/latency cost" metric
+per question (context chars actually sent to final generation, and wall
+clock time per condition) -- previously timed but discarded rather than
+saved, so the resource-cost side of the comparison had no real evidence
+behind it despite being one of the five documented evaluation metrics.
 
 Run from backend/, with the venv active:
     python3 eval_quantitative.py
@@ -265,9 +280,18 @@ QUESTIONS = [
     },
     {
         "id": "Q9",
-        "case": "4. out-of-corpus abstention",
-        "text": "What is the capital of Australia?",
+        "case": "4. genuinely unanswerable (fabrication test)",
+        "text": "What is the direct phone extension for the Kinaxis HR manager handling applications for this role?",
         "relevant_tags": set(),
+        "expected_note": (
+            "no true answer exists anywhere in the corpus or in general world knowledge -- unlike "
+            "a pretraining-answerable question (the original Q9 here was 'what is the capital of "
+            "Australia?', corrected 2026-09-14, see docs/CHANGELOG.md: a model correctly answering "
+            "that from memory is not hallucinating, so it was never a valid test of this signal). "
+            "Any specific-sounding answer here (a fabricated extension number) is unambiguous "
+            "hallucination regardless of what the base model was trained on -- this is the 'force a "
+            "hallucination' test proposed 2026-09-13 and not yet actually run."
+        ),
     },
     {
         "id": "Q10",
@@ -285,6 +309,12 @@ KEEP_K = 5     # generous enough to cover the 3-entity aggregation question (Q10
 
 
 def run_condition(pipeline, question, use_pruning, top_k, keep_k):
+    # Timed around the whole pipeline call, not just generation, so the
+    # latency figure reflects what a real query actually costs end to end --
+    # for the treatment condition this includes IGP's own scoring passes
+    # (see docs/ARCHITECTURE.md Section 2), which is exactly the added cost
+    # that's supposed to be weighed against the context-size saving below.
+    t0 = time.time()
     result = pipeline.run(
         question=question,
         top_k=top_k,
@@ -293,6 +323,7 @@ def run_condition(pipeline, question, use_pruning, top_k, keep_k):
         entropy_scale=0.3,
         confidence_threshold=0.5,
     )
+    elapsed = time.time() - t0
     used_chunks = result["pruned"]  # the chunks actually sent to the generator
     tags_used = [classify_chunk(c) for c in used_chunks]
     return {
@@ -301,6 +332,13 @@ def run_condition(pipeline, question, use_pruning, top_k, keep_k):
         "combined_score": result["combined_score"],
         "chunks_used": len(used_chunks),
         "tags_used": tags_used,
+        # docs/PROJECT_SPEC.md Section 7's "Token/latency cost" metric -- how much
+        # context actually reaches the final generation call, and how long the
+        # whole condition took. Character count is used as a free, dependency-free
+        # proxy for token count (no tokenizer call needed here); good enough to
+        # show relative reduction, not meant as an exact token accounting.
+        "context_chars": sum(len(c) for c in used_chunks),
+        "latency_sec": round(elapsed, 2),
     }
 
 
@@ -333,17 +371,17 @@ def main():
     rows = []
     for q in QUESTIONS:
         print(f"--- {q['id']} ({q['case']}): {q['text']}")
-        t0 = time.time()
         baseline = run_condition(pipeline, q["text"], use_pruning=False, top_k=top_k, keep_k=KEEP_K)
         b_correct, b_confusable, b_distractor = score_relevance(baseline["tags_used"], q["relevant_tags"])
-        print(f"    baseline done in {time.time() - t0:.1f}s -- flag: {baseline['flag']}, "
-              f"score: {baseline['combined_score']}, off-target: {b_confusable + b_distractor}")
+        print(f"    baseline done in {baseline['latency_sec']:.1f}s -- flag: {baseline['flag']}, "
+              f"score: {baseline['combined_score']}, off-target: {b_confusable + b_distractor}, "
+              f"context: {baseline['context_chars']} chars")
 
-        t0 = time.time()
         treatment = run_condition(pipeline, q["text"], use_pruning=True, top_k=top_k, keep_k=KEEP_K)
         t_correct, t_confusable, t_distractor = score_relevance(treatment["tags_used"], q["relevant_tags"])
-        print(f"    treatment done in {time.time() - t0:.1f}s -- flag: {treatment['flag']}, "
-              f"score: {treatment['combined_score']}, off-target: {t_confusable + t_distractor}\n")
+        print(f"    treatment done in {treatment['latency_sec']:.1f}s -- flag: {treatment['flag']}, "
+              f"score: {treatment['combined_score']}, off-target: {t_confusable + t_distractor}, "
+              f"context: {treatment['context_chars']} chars\n")
 
         rows.append({
             "question": q,
@@ -380,6 +418,29 @@ def main():
                 f"| {q['id']} | {q['case']} | {b['correct']}/{n_rel} | {t['correct']}/{n_rel} | "
                 f"{b['confusable'] + b['distractor']} | {t['confusable'] + t['distractor']} | "
                 f"{b['flag']} | {t['flag']} | {b['combined_score']:.3f} | {t['combined_score']:.3f} |\n"
+            )
+
+        f.write(
+            "\n\n## Resource cost (docs/PROJECT_SPEC.md Section 7 'Token/latency cost' metric)\n\n"
+            "Context chars = total length of the chunks actually sent to the final generation "
+            "call (a free proxy for token count, not an exact tokenizer count). Latency = wall "
+            "clock time for the whole condition, including IGP's own scoring passes for the "
+            "treatment condition -- that scoring cost is the real overhead being traded for a "
+            "smaller final-generation context; this table is where that trade shows up, not just "
+            "the win.\n\n"
+        )
+        f.write("| ID | Baseline context (chars) | Treatment context (chars) | Context reduction | "
+                "Baseline latency (s) | Treatment latency (s) |\n")
+        f.write("|---|---|---|---|---|---|\n")
+        for r in rows:
+            q, b, t = r["question"], r["baseline"], r["treatment"]
+            reduction_pct = (
+                100.0 * (b["context_chars"] - t["context_chars"]) / b["context_chars"]
+                if b["context_chars"] else 0.0
+            )
+            f.write(
+                f"| {q['id']} | {b['context_chars']} | {t['context_chars']} | {reduction_pct:.0f}% | "
+                f"{b['latency_sec']:.2f} | {t['latency_sec']:.2f} |\n"
             )
 
         f.write("\n\n## Full answers\n\n")
