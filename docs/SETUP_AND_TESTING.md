@@ -1,0 +1,105 @@
+# Setup & Testing
+
+How to get a working environment from zero, and how to actually run/exercise the pipeline. Self-contained — no need to read the other docs first, though `docs/ARCHITECTURE.md` §4 has the full incident writeup behind the WSL2 requirement below if you want the "why."
+
+**Keep this current.** Update it whenever a setup step, command, or default changes, and before every commit that touches `backend/` or the environment — same trigger as `docs/CHANGELOG.md` (see `CLAUDE.md` → Workflow).
+
+---
+
+## 1. Environment: WSL2 Ubuntu, not native Windows
+
+Native Windows Python crashes (`0xC0000005` access violation) on the exact import combination this app needs (`faiss` + `torch` + `transformers` + `pandas`/`scikit-learn`, pulled in via `sklearn.decomposition.PCA`). Confirmed unfixable by version pinning — it's a DLL/ABI conflict between independently-built Windows wheels. Full incident notes: `docs/ARCHITECTURE.md` §4.1.
+
+**Always develop and run inside WSL2 Ubuntu**, even though the project files live on the Windows drive.
+
+- Project files: `C:\Varun\Projects\Final Year Project` on Windows, seen from WSL as `/mnt/c/Varun/Projects/Final Year Project`.
+- Venv: `~/fyp-venvs/rag-project` — **inside WSL's native Linux filesystem, not under `/mnt/c/...`.** `python -m venv` is unreliable on the Windows-mount (`drvfs`) filesystem — a known WSL gotcha, not project-specific.
+- GPU passthrough: works out of the box, no separate Linux NVIDIA driver needed. WSL uses the Windows host driver via passthrough. Verify with `nvidia-smi` from inside WSL.
+
+## 2. First-time setup
+
+From the **Ubuntu app** (WSL2 terminal), not PowerShell:
+
+```bash
+cd "/mnt/c/Varun/Projects/Final Year Project/backend"
+python3 -m venv ~/fyp-venvs/rag-project
+source ~/fyp-venvs/rag-project/bin/activate
+pip install -r requirements.txt
+```
+
+Notes:
+- If you have `uv` installed, prefer it for speed: `uv pip install -r requirements.txt` (with the venv activated). `uv`-created venvs don't bundle `pip`, so if the venv was created with `uv venv`, install packages via `uv pip install --python ~/fyp-venvs/rag-project/bin/python <packages>` instead of activating + plain `pip`.
+- `backend/requirements.txt` is the actively-used dependency list (there is also a legacy `requirements.txt` at the repo root from the pre-code planning phase — ignore it, see `docs/ARCHITECTURE.md` §6).
+- PyTorch: the default `pip install torch` should pick up a CUDA-enabled build via the WSL CUDA passthrough. If it doesn't, or you need a specific CUDA version, install explicitly first: `pip install torch --index-url https://download.pytorch.org/whl/cu121`, then install the rest of `requirements.txt`.
+- Known-good pinned versions (from the original WSL install, all confirmed compatible together on Linux): `torch==2.5.1+cu121`, `numpy==2.4.6`, `pyarrow==24.0.0`, `transformers==5.14.1`, `datasets==5.0.1`, `sentence-transformers==5.6.1`, `bitsandbytes==0.50.0`, `faiss-cpu==1.15.0`, `streamlit==1.61.1`. If a fresh resolve gives you trouble, pin to these rather than re-resolving from scratch.
+
+**Verify the install:**
+
+```bash
+python -c "import torch, faiss, transformers, sklearn, pandas; print('CUDA available:', torch.cuda.is_available())"
+nvidia-smi
+```
+
+`CUDA available: True` and `nvidia-smi` showing the RTX 3050 Ti (4GB) confirms GPU passthrough is working.
+
+## 3. Every new session
+
+```bash
+source ~/fyp-venvs/rag-project/bin/activate
+cd "/mnt/c/Varun/Projects/Final Year Project/backend"
+```
+
+## 4. Running the pipeline
+
+### Streamlit UI (the real demo)
+
+```bash
+streamlit run app.py
+```
+
+Opens `http://localhost:8501`. Shows retrieved chunks with KEPT/PRUNED status and IGP scores, the generated answer, and the entropy/consistency/combined-confidence gauge. Sidebar has sliders for `top_k`, `keep_k`, an IGP on/off toggle (baseline vs. treatment), and custom document indexing — either upload `.txt`/`.docx`/`.pdf` files directly, or paste raw text.
+
+### CLI (faster for iterating / scripting individual questions)
+
+```bash
+# Index the built-in sample corpus (auto-runs on first `ask` if no index exists)
+python cli.py index --sample
+
+# Index a custom document instead — .txt, .docx, and .pdf are all supported
+# (backend/src/loaders.py extracts plain text from each before chunking)
+python cli.py index --file path/to/doc.txt
+python cli.py index --file path/to/doc.docx
+python cli.py index --file path/to/doc.pdf
+
+# Ask with IGP pruning (treatment)
+python cli.py ask "What is Information Gain Pruning?"
+
+# Baseline: no pruning
+python cli.py ask "What is Information Gain Pruning?" --no-prune
+
+# Tune retrieval/pruning
+python cli.py ask "What is semantic entropy?" --top-k 8 --keep-k 2
+
+# Tune confidence-flag knobs directly (see docs/ARCHITECTURE.md §3 — both are placeholders, not calibrated)
+python cli.py ask "..." --entropy-scale 0.3 --confidence-threshold 0.5
+```
+
+CLI output: an evidence table (KEPT/PRUNED per chunk with IGP score), the generated answer, and a confidence panel (entropy, consistency, combined score vs. threshold, flag).
+
+## 5. Testing status — read this before assuming there's a test suite
+
+**There is no automated test suite yet** (`backend/` has no `pytest`/`unittest` files as of 2026-09-13). What "testing" currently means for this project:
+
+- **Manual smoke testing via the CLI or Streamlit UI**, per the commands in §4 — the normal way to check a change didn't break the pipeline end-to-end.
+- **No regression protection**: after editing `backend/src/*.py`, re-run at least one `ask` through both `--no-prune` and default (pruned) modes and eyeball the evidence table + confidence panel for sanity (scores in reasonable ranges, no crashes, KEPT/PRUNED assignment looks defensible for the question asked).
+- **The confidence signal's core claim — that it flags actually-wrong answers — is still empirically unverified.** All manual test questions so far have been answered correctly or abstained appropriately; no test has yet produced a genuine wrong-but-confident answer to confirm the flag fires. This isn't a testing gap you can close with more manual prompting — it needs the real evaluation set (`docs/PROJECT_SPEC.md` §5) with known-wrong-answer cases, plus real threshold calibration (`docs/ARCHITECTURE.md` §3). Until that exists, don't cite the confidence signal's flag rate as validated in any writeup.
+- **`entropy_scale` (default `0.3`) and `confidence_threshold` (default `0.5`) are both placeholders**, not calibrated values — see the CLI help text and `docs/ARCHITECTURE.md` §3. Don't read anything into their specific values beyond "chosen to be in a sane range given Qwen2.5-1.5B's observed entropy."
+
+If/when a real `pytest` suite or an evaluation harness gets built, this section is where the run command goes — replace this paragraph rather than appending around it once that exists.
+
+## 6. Common gotchas
+
+- **Wrong shell**: PowerShell/native Windows will not reliably run this app — see §1. If you see `0xC0000005` or a Python crash with no traceback on import, you're probably not in WSL2.
+- **Venv under `/mnt/c/...`**: don't create the venv on the Windows-mounted path — creation can silently fail or half-succeed. Always `~/fyp-venvs/rag-project`.
+- **No index yet**: `cli.py ask` auto-indexes the sample corpus on first run if no FAISS index is found; `app.py`'s sidebar has an explicit indexing control.
+- **VRAM (4GB, RTX 3050 Ti)**: the generator loads Qwen2.5-1.5B-Instruct 4-bit quantized via `bitsandbytes`. If `bitsandbytes` fails to install/import, generation silently degrades to fp16, which will likely OOM or run far slower — confirm 4-bit quantization is actually active if generation seems unusually slow or crashes with a CUDA OOM.
