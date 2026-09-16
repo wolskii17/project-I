@@ -148,3 +148,22 @@ All five pipeline stages exist and run end-to-end via `backend/cli.py` and `back
 - **First quantitative interim results (`backend/eval_quantitative.py`, new 2026-09-13)** — a small real comparison, not the full evaluation set in §5, built to test the specific condition IGP is meant to help with: a retrieval set that actually contains distractor material. Corpus: a real 3-section job description plus 3 unrelated distractor paragraphs, `top_k` set to the full chunk count so IGP is the only thing that can filter anything. Result across 6 questions: baseline used all 3 distractors every time (100%, since it never filters); treatment reduced that to an average of 1 of 3 (~33%), eliminating distractor use entirely on the clearest factoid question. Two limitations surfaced in the same run: the combined confidence score did not rise consistently with pruning (fell slightly on 4 of 6 questions), and neither condition flagged a fully out-of-corpus question as low-confidence, both scored above the 0.5 threshold, because entropy+consistency measures the model's certainty in its own words, not whether those words are attributable to retrieved context. Full write-up in `presentation/Project_Report_Chapters1-4.docx` Chapter 4.
 - **Frontend (`frontend/`)** — not wired to the backend at all (see repo layout note above). The Streamlit app in `backend/app.py` is the actual working demo.
 - **Dev environment** — `backend/README.md` originally documented a native-Windows PowerShell/venv workflow. A warning was added 2026-09-12 pointing at §4 of this document, since the app imports the exact `faiss`+`torch`+`transformers`+`pandas`/`scikit-learn` combination that caused the crash documented there. Whether the second teammate has actually hit this had not been confirmed as of this writing.
+
+## 8. Phase 2 (stretch, not yet implemented) — confidence-gated regeneration
+Decision record and sequencing constraints: `docs/PROJECT_SPEC.md` §11. This section is the mechanism sketch only — nothing below is built yet.
+
+**Trigger condition:** identical to the existing flag rule in §3 — `combined_score < confidence_threshold` (the same frozen, calibrated threshold used for reporting, not a separate one).
+
+**Retry mechanism, when triggered:**
+1. The pruner (`backend/src/pruner.py`) already computes `info_gain_i` for every retrieved candidate, not just the surviving top-K — it just discards the below-threshold ones after ranking. Keep that full ranked list around instead of discarding it.
+2. On a flagged answer, pull the next `keep_k` chunks by `info_gain_i` rank (the ones just below the original cutoff) and re-run stage 5 generation with the *expanded* evidence set (original survivors + this next batch), not a same-size swap.
+3. Recompute the confidence score on the new answer. Report the new score/flag; do not loop again regardless of outcome (hard cap of one retry — see §11 point 3).
+4. If there is no lower-ranked chunk left to add (already using the full retrieved set), skip the retry and report the original flagged answer as-is — nothing left to expand into.
+
+**Why this shape and not a HAARAG-style blind regenerate:** the retry consumes the same IGP ranking already computed for pruning (no new scoring pass, cheap), and it is explicitly an *evidence-expansion* action, not a resample-at-same-temperature or a similarity-triggered generic retry. This is what keeps it mechanistically distinct from HAARAG's alignment-triggered auto-regeneration when the report has to defend the comparison.
+
+**Implementation surface (once eval set + calibration are done):**
+- `backend/src/pruner.py`: return the full ranked candidate list (with scores) alongside the pruned top-K, instead of only the top-K.
+- `backend/src/pipeline.py`: add an optional `enable_regeneration` path — on a flagged result, call generation again with the expanded chunk set, capped at one retry, and return both the original and retry results so evaluation can report all three conditions (baseline / pruned / pruned+regen) from a single run.
+- `backend/eval_quantitative.py` (or its successor once the real eval set exists): extend to record the third condition's flag rate alongside the existing two.
+- UI (`backend/app.py`) / CLI (`backend/cli.py`): surface the retry as a visible second pass in the demo (e.g. "Low confidence — retried with expanded evidence") rather than silently swapping the answer, so the demo can show the mechanism working.
