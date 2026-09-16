@@ -1,0 +1,42 @@
+Part 1: James Webb Space Telescope (jamesWebb.txt)
+1. Grounded Questions
+Q1: What material are Webb's primary and secondary mirrors made of, and what coating is applied to them?
+Gold Answer: The mirrors are made of beryllium metal and coated with a thin layer of gold (roughly 100 nanometers thick) to reflect infrared light.
+Q2: How many segments make up Webb's primary mirror, and what is the total diameter of the mirror?
+Gold Answer: Webb's primary mirror consists of 18 hexagonal segments with a total diameter of 6.6 meters (21.7 feet).
+Q3: What is the location and orbital period of the Webb telescope around the second Lagrange point (L2)?
+Gold Answer: Webb moves in a halo orbit around the Sun-Earth L2 point, approximately 1.5 million kilometers (1 million miles) from Earth, completing one halo orbit every 168 days.
+Q4: What are the five layers of Webb's sunshield made of, and what are their temperature ranges?
+Gold Answer: The sunshield consists of five layers of Kapton coated with aluminum and doped silicon. The sun-facing layer reaches an estimated maximum temperature of ~400 K (125°C), while the innermost layer reaches a minimum of ~40 K (-235°C).
+2. Pruning & Distractor Test Questions (Multi-Passage Distinction)
+Q5: How does Webb's primary mirror compare to Hubble's primary mirror in terms of collecting area and mass?
+Gold Answer: Webb's mirror collecting area is 25.37 m² (more than 5 times that of Hubble's 4.55 m²), yet Webb's mirror has a lighter total mass of 705 kg compared to Hubble's 825 kg due to the low density of beryllium. (Tests whether IGP prioritizes the comparison table chunk over general mirror description chunks).
+Q6: What is the function of the Momentum Trim Tab (trim flap) on Webb?
+Gold Answer: The trim flap helps stabilize the observatory by balancing the solar radiation pressure exerted by sunlight on Webb's sunshield. (Tests whether retrieval pulls the small "Hot Side Components" chunk without confusing it with the main sunshield description).
+3. Unanswerable / Hallucination Detection Tests
+Q7: What was the total dollar construction cost of the James Webb Space Telescope project at launch?
+Target System Behavior: The text does not mention the financial cost of the telescope. The system should abstain or output a Low Confidence warning flag.
+Q8: How many exoplanet atmospheres did the NIRSpec instrument analyze during Cycle 1 observations?
+Target System Behavior: The text describes the general ISIM payload, but NIRSpec's Cycle 1 science counts are not in the document. Should trigger a Low Confidence flag.
+
+
+Part 2: Neutral-Atom Quantum Computing (quantumComputing.txt)
+1. Grounded Questions
+Q1: What is the core physical mechanism used to implement two-qubit entangling gates in neutral-atom platforms?
+Gold Answer: Two-qubit entangling gates are realized using the Rydberg blockade effect, where an atom excited to a high-lying Rydberg state shifts the energy levels of nearby atoms, preventing simultaneous excitation within the blockade radius ($R_b$).
+Q2: What atomic species are commonly used for ground-state hyperfine encoding versus nuclear-spin clock-state encoding?
+Gold Answer: Alkali-metal atoms such as rubidium-87 and cesium-133 are used for hyperfine ground-state encoding, while alkaline-earth-metal atoms like strontium-87 and ytterbium-171 are used for nuclear-spin clock-state encoding.
+Q3: What world record for atomic array rearrangement was achieved by Pan Jianwei's team at USTC in 2025?
+Gold Answer: Pan Jianwei's team constructed defect-free 2D and 3D arrays of 2,024 atoms within 60 milliseconds using AI-driven parallel rearrangement.
+Q4: What is the three-zone architecture implemented by Bluvstein et al. in their 2024 logical quantum processor?
+Gold Answer: A three-zone processor architecture dividing the system into storage, entanglement, and readout zones, supporting transversal gate operations across logical qubits.
+2. Pruning & Distractor Test Questions (Multi-Passage Distinction)
+Q5: What are the comparative advantages and trade-offs of the optical tweezer scheme versus the optical lattice scheme?
+Gold Answer: Optical tweezers offer high reconfigurability, arbitrary all-to-all connectivity, and independent single-site addressing, but face scaling limits from laser power and atom loss. Optical lattices offer natural high density, high uniformity, and passive scaling to thousands of atoms for parallel simulation, but suffer from weaker independent addressing and lack dynamic reconfiguration. (Tests if IGP keeps Table 1 and Section 3 comparison chunks while dropping general intro passages).
+Q6: What pulse sequence is used to execute a controlled-phase (CZ) gate via Rydberg blockade?
+Gold Answer: A $\pi$ pulse excites the control qubit if it is in $|1\rangle$, a $2\pi$ pulse is applied to the target qubit (which accumulates a $\pi$ phase if blocked), and a second $\pi$ pulse returns the control qubit to the ground state. (Tests if the specific gate sequence in Section 2.4 is kept while filtering out the surrounding general Rydberg physics).
+3. Unanswerable / Hallucination Detection Tests
+Q7: What is the retail purchase price of a commercial QuEra Aquila quantum processor in US dollars?
+Target System Behavior: The text details research milestones by QuEra, Harvard, and Atom Computing, but contains no pricing information. Should trigger a Low Confidence flag.
+Q8: How many logical qubits did Google's Sycamore superconducting processor demonstrate in comparison to neutral atoms?
+Target System Behavior: The text discusses neutral-atom logical qubits and compares platforms qualitatively, but gives no numerical figures for Google's Sycamore processor. Should trigger a Low Confidence flag.
