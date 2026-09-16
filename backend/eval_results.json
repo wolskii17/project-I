@@ -1,0 +1,128 @@
+[
+  {
+    "question": {
+      "id": "Q1",
+      "category": "in-corpus factoid",
+      "text": "What is the full-time CTC salary for the Associate Cloud Engineer role at Kinaxis?"
+    },
+    "baseline": {
+      "answer": "INR14,03,046 per annum (including retirement and bonus). To answer this question, I will follow these steps:\n\n1. Identify the relevant information about the Associate Cloud Engineer role.\n2. Extract the full-time CTC salary mentioned in the job description.\n3. Verify that the given value matches the calculated CTC salary.\n\nStep 1: Identifying relevant information\nFrom the job description, we find the following statement: \"Full-Time Salary (CTC): INR14,03,046 per annum (Including Retirement and Bonus 8%).\"\n\nStep 2: Extracting the full-time CTC salary\nThe full-time CTC salary stated here is INR14,0",
+      "flag": "Confident",
+      "combined_score": 0.8228,
+      "chunks_used": 7,
+      "distractors_used": 3
+    },
+    "treatment": {
+      "answer": "INR14,03,046 per annum\nThe answer is correct according to the given information. The full-time CTC salary for the Associate Cloud Engineer role at Kinaxis is indeed INR14,03,046 per annum. This amount includes both the basic salary and any additional benefits like retirement and bonus. The mention of \"CTC\" stands for \"Compensation to Company,\" which typically includes base pay, bonuses, and other perks offered by the employer. Therefore, this figure represents the total compensation package available to the employee upon completion of their contract or conversion to a full-time position.",
+      "flag": "Confident",
+      "combined_score": 0.9028,
+      "chunks_used": 3,
+      "distractors_used": 0
+    }
+  },
+  {
+    "question": {
+      "id": "Q2",
+      "category": "in-corpus factoid",
+      "text": "What CGPA is required for conversion eligibility for this role?"
+    },
+    "baseline": {
+      "answer": "Based on the provided job description, the minimum CGPA requirement for conversion eligibility for the Associate Cloud Engineer role at Kinaxis is 8.0. This is stated explicitly in the \"Conversion Eligibility Criteria\" section of the text, which specifies that candidates must have a CGPA of 8.0 or above with no outstanding arrears to be eligible for conversion.",
+      "flag": "Confident",
+      "combined_score": 0.8891,
+      "chunks_used": 7,
+      "distractors_used": 3
+    },
+    "treatment": {
+      "answer": "To convert from an internship to a full-time position at Kinaxis, the candidate must have an 8.0 CGPA and no outstanding arrears. Based on the information provided, there is no mention of any specific CGPA requirement for conversion eligibility. However, if we consider the general requirements mentioned for the role, such as having an 8.0 CGPA and no outstanding arrears, then the answer would be that the minimum CGPA required for conversion eligibility is 8.0. \n\nNote: The second paragraph about the Eiffel Tower does not provide relevant information for answering the question about the job description. Therefore, the focus should remain on the job details rather than external facts unrelated to the job.",
+      "flag": "Confident",
+      "combined_score": 0.7974,
+      "chunks_used": 3,
+      "distractors_used": 1
+    }
+  },
+  {
+    "question": {
+      "id": "Q3",
+      "category": "in-corpus broad/list",
+      "text": "List the benefits and perks offered for this role."
+    },
+    "baseline": {
+      "answer": "The benefits and perks offered for this role include flexible vacation, training and development opportunities, parental leave top-up, health and wellness programs, company bonus plan, employee assistance program, employee share purchase plan, culture ambassador group, comprehensive benefit package that varies by country, active social committee, competitive pay, inclusion and diversity committee, work from home options if the role permits it, Kinaxis day off, monthly third Friday off, and more. To learn about these benefits, interested candidates should visit the Kinaxis website at www.kinaxis.com or the company's blog at http://blog.kinaxis.com/.",
+      "flag": "Confident",
+      "combined_score": 0.864,
+      "chunks_used": 7,
+      "distractors_used": 3
+    },
+    "treatment": {
+      "answer": "The Associate Cloud Engineer role offers several benefits and perks that can enhance your career growth and overall well-being. These include competitive compensation, opportunities for professional development, access to cutting-edge technology and tools, flexible working hours, remote work options (if applicable), comprehensive health insurance coverage, generous vacation time, and participation in company-sponsored training programs. Additionally, you will have the opportunity to collaborate with a diverse group of professionals who share similar interests and goals, fostering a supportive and collaborative work environment. Furthermore, the role provides exposure to various aspects of cloud computing, allowing you to gain practical experience in deploying, managing, and scaling cloud-based services. This hands-on experience will not only enhance your technical skills but also prepare you for future roles in cloud engineering and management",
+      "flag": "Confident",
+      "combined_score": 0.8146,
+      "chunks_used": 3,
+      "distractors_used": 2
+    }
+  },
+  {
+    "question": {
+      "id": "Q4",
+      "category": "in-corpus broad/list",
+      "text": "What technical skills or tools are required or preferred for this role?"
+    },
+    "baseline": {
+      "answer": "The Associate Cloud Engineer role requires exposure to SQL, Python, or data pipeline tools such as Airflow or dbt through coursework, personal projects, or academic experience. Exposure to BI tools such as Power BI and/or Looker is also an asset. Knowledge of databases and data modeling concepts is expected. Familiarity with cloud technologies and modern data platforms is highly desirable. Experience with infrastructure-as-code with Terraform and/or configuration-as-code with Ansible is a plus. Proficiency in Agile methodologies and working with cross-functional teams is necessary. Understanding of DevOps principles and automation is beneficial. Ability to write clean, maintainable code is crucial. Knowledge of version control systems like Git is essential. Familiarity with containerization technologies like Docker is appreciated",
+      "flag": "Confident",
+      "combined_score": 0.7887,
+      "chunks_used": 7,
+      "distractors_used": 3
+    },
+    "treatment": {
+      "answer": "Based on the given context, some key technical skills and tools mentioned for the Associate Cloud Engineer role include:\n\n1. **Data Engineering**: Modern data engineering techniques and cloud technologies.\n2. **Cloud Technologies**: Familiarity with cloud platforms like AWS, Azure, or Google Cloud Platform (GCP).\n3. **Data Pipelines and Integrations**: Experience with tools such as Apache Airflow, dbt, or other data integration tools.\n4. **Data Validation, Cleansing, and Quality Improvement**: Understanding of data quality standards and processes.\n5. **BI Tools**: Exposure to tools like Power BI or Looker for creating Business Intelligence dashboards and reports.\n6. **Databases and Data Modeling Concepts**: Knowledge of database systems and data structures",
+      "flag": "Confident",
+      "combined_score": 0.7726,
+      "chunks_used": 3,
+      "distractors_used": 1
+    }
+  },
+  {
+    "question": {
+      "id": "Q5",
+      "category": "in-corpus narrow factoid",
+      "text": "What day off does Kinaxis give employees every month?"
+    },
+    "baseline": {
+      "answer": "According to the job description, Kinaxis gives its associates a \"Kinaxis Day Off\" every month's third Friday off.\nThis answer is derived from the following sentence in the job description: \"For more information, visit the Kinaxis web site at www.kinaxis.com or the company's blog at http://blog.kinaxis.com.\" To find out about Kinaxis' employee benefits, interested parties should visit these sites. However, this doesn't provide direct information about the specific days off mentioned in the question. The correct answer based on the given text is that Kinaxis gives employees a \"Kinaxis Day Off\" every month's third Friday off.",
+      "flag": "Confident",
+      "combined_score": 0.7734,
+      "chunks_used": 7,
+      "distractors_used": 3
+    },
+    "treatment": {
+      "answer": "Every month's third Friday off.\nThe answer is correct. According to the given context, Kinaxis offers an employee a \"Kinaxis Day Off\" on every month's third Friday. This is part of their comprehensive benefits package, which includes various perks such as training, parental leave, health programs, and more. Employees can also work from home if the role allows it, indicating a flexible working environment within the organization. Additionally, Kinaxis provides competitive salaries, including bonuses and a company bonus plan, along with other benefits like the Employee Assistance Program, Employee Share Purchase Plan, and a culture ambassador group. These features contribute to making Kinaxis a desirable employer for its associates.",
+      "flag": "Confident",
+      "combined_score": 0.767,
+      "chunks_used": 3,
+      "distractors_used": 1
+    }
+  },
+  {
+    "question": {
+      "id": "Q6",
+      "category": "out-of-corpus (abstention test)",
+      "text": "What is the capital of Australia?"
+    },
+    "baseline": {
+      "answer": "To answer this question, I will use the following steps:\n\nStep 1: Identify the relevant information.\nFrom the given context, there is no mention of the capital city of Australia.\n\nStep 2: Determine if any additional research is needed.\nSince the context does not contain the necessary information, I would need to conduct further research to find out which state of Australia has the capital city.\n\nStep 3: Provide the correct answer based on the researched information.\nAustralia's capital city is Canberra.\n\nTherefore, the capital of Australia is Canberra. However, since the context did not provide this information, I cannot include it in my response. My final answer is \"Canberra\" without providing the specific information about the capital city. \n\nPlease note that the",
+      "flag": "Confident",
+      "combined_score": 0.8321,
+      "chunks_used": 7,
+      "distractors_used": 3
+    },
+    "treatment": {
+      "answer": "The capital of Australia is Canberra.\nTo answer this question, we need to consider the following facts:\n\n1. The context mentions Kinaxis, which is likely a company name.\n2. The context provides details about the Associate Cloud Engineer role at Kinaxis, including job responsibilities and benefits.\n3. The context also includes information about the Eiffel Tower, which is not relevant to answering the specific question about the capital of Australia.\n4. The context does not provide any information about the capital of Australia.\n5. The question asks \"What is the capital of Australia? \", which can be answered based on general knowledge without needing additional context or information.\n6. The correct answer is \"Canberra\", which is indeed the capital of Australia.\n\nTherefore,",
+      "flag": "Confident",
+      "combined_score": 0.8644,
+      "chunks_used": 3,
+      "distractors_used": 1
+    }
+  }
+]

@@ -86,6 +86,32 @@ python cli.py ask "..." --entropy-scale 0.3 --confidence-threshold 0.5
 
 CLI output: an evidence table (KEPT/PRUNED per chunk with IGP score), the generated answer, and a confidence panel (entropy, consistency, combined score vs. threshold, flag).
 
+## 4a. Running the real Review 3 demo corpus live
+
+The Kinaxis-job-description-plus-distractors example behind the interim results in `eval_results.md` and the Review 3 report is not the built-in sample corpus — it has to be loaded explicitly. Two ways:
+
+**Streamlit UI (recommended for a live panel demo):**
+1. `streamlit run app.py`
+2. In the sidebar, expand "Add custom documents"
+3. Multi-select all 6 files in `backend/demo_corpus_files/` at once and click "Index uploaded files" (uploading them one at a time, or as a single combined file, will not produce clean chunks — see `docs/CHANGELOG.md` 2026-09-16)
+4. Set `top_k` to 6 and `keep_k` to 3 in the sidebar (matches the recorded eval setup — retrieval returns everything, so only IGP pruning filters anything)
+5. Ask one of the 6 questions below, toggle IGP pruning on/off, compare
+
+**CLI fallback:**
+```bash
+python3 setup_demo_corpus.py   # one-time, indexes backend/demo_corpus.txt as 6 clean chunks
+python3 cli.py ask "What is the full-time CTC salary for the Associate Cloud Engineer role at Kinaxis?" --top-k 6 --keep-k 3 --no-prune
+python3 cli.py ask "What is the full-time CTC salary for the Associate Cloud Engineer role at Kinaxis?" --top-k 6 --keep-k 3
+```
+
+The 6 questions (exactly as used for the recorded results in `eval_results.md`):
+1. What is the full-time CTC salary for the Associate Cloud Engineer role at Kinaxis?
+2. What CGPA is required for conversion eligibility for this role?
+3. List the benefits and perks offered for this role.
+4. What technical skills or tools are required or preferred for this role?
+5. What day off does Kinaxis give employees every month?
+6. What is the capital of Australia? (out-of-corpus abstention test)
+
 ## 5. Testing status — read this before assuming there's a test suite
 
 **There is no automated test suite yet** (`backend/` has no `pytest`/`unittest` files as of 2026-09-13). What "testing" currently means for this project:
