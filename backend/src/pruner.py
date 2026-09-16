@@ -1,76 +1,81 @@
 """
 Stage 4: Evidence Pruning (Core Novelty - Information Gain Pruning)
 Scores each candidate passage by how much it increases generator decisiveness
-about the ANSWER it would produce (information gain = mean log-prob of a short
-draft answer generated with the chunk, minus mean log-prob of a short draft
-answer generated with no context at all), then prunes low-utility passages
-before the real generation call.
+about the answer it would produce (information gain = the model's confidence
+in its immediate next token with the chunk, minus that same confidence with
+no context at all), then prunes low-utility passages before the real
+generation call.
 
 Adapted from Song et al. 2026 (arXiv:2601.17532), single-chunk marginal scoring
 per docs/ARCHITECTURE.md §2 (the full paper scores whole passage subsets
 together, which is too expensive to reproduce on 4GB VRAM).
 
-IMPORTANT: this scores the model's confidence in an ANSWER IT GENERATES, not
+IMPORTANT: this scores the model's confidence in producing an answer, not
 the perplexity of the prompt text itself. Scoring prompt perplexity (e.g. via
 `model(**inputs, labels=inputs["input_ids"]).loss`) measures something
 different -- how "typical" the context+question text looks to the model --
 which does not test whether the chunk actually helped the model decide on an
 answer. That distinction is the entire point of Information Gain Pruning, so
 don't quietly swap this back to a prompt-loss score.
+
+REVISED 2026-09-16: the original version of this scorer generated a short
+(~20 token) greedy draft answer and averaged its per-token log-probability.
+That is a mean over a *variable-length* sequence, which structurally rewards
+short, generic completions over long, specific ones -- a well-known bias in
+likelihood-based scoring. On a real live run, this pruned away the single
+chunk actually relevant to a "list the benefits and perks" question, because
+a short, fluent refusal ("I don't have enough information") without the
+chunk averaged higher per-token confidence than the correct chunk's forced
+20-token enumeration of specific, less-common phrases ("Culture Ambassador
+Group", "Employee Share Purchase Plan", ...) -- the model was structurally
+penalized for correctly reciting real content instead of confidently
+declining. Fixed by scoring the entropy of the model's very next-token
+distribution instead of averaging over a generated draft's length -- a
+single forward pass, agnostic to how long or jargon-heavy the eventual
+answer would be, still testing exactly the same thing (does this passage
+make the generator more decisive), without the length confound.
 """
 
 import torch
 
 @torch.no_grad()
-def _generate_draft_logprob(prompt: str, model, tokenizer, max_new_tokens: int = 20) -> float:
+def _next_token_confidence(prompt: str, model, tokenizer) -> float:
     """
-    Greedily generates a short draft answer for `prompt` and returns the mean
-    per-token log-probability of the GENERATED tokens only (the prompt tokens
-    are not scored -- we care how confident the model is in what it produces,
-    not how predictable the prompt was).
+    Single forward pass (no generation). Returns the NEGATIVE Shannon entropy
+    of the model's predicted probability distribution over the very next
+    token after `prompt` -- how decisively the model has already committed to
+    how its answer will begin. Higher (less negative) means more decisive.
+
+    Using entropy of one next-token distribution, rather than the average
+    log-probability of a multi-token generated draft, avoids rewarding short
+    generic completions over long specific ones purely because they're
+    shorter (see module docstring, "REVISED 2026-09-16").
     """
     inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=1024).to(model.device)
-    prompt_len = inputs["input_ids"].shape[1]
-
-    outputs = model.generate(
-        **inputs,
-        max_new_tokens=max_new_tokens,
-        do_sample=False,  # greedy, per the documented method -- this is a scoring probe, not the final answer
-        return_dict_in_generate=True,
-        output_scores=True,
-        pad_token_id=tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id,
-    )
-
-    gen_tokens = outputs.sequences[0][prompt_len:]
-    if gen_tokens.numel() == 0 or len(outputs.scores) == 0:
-        # Model produced an immediate EOS / empty draft -- treat as maximally uncertain
-        return float("-inf")
-
-    # outputs.scores is a tuple of per-step logits, one tensor [1, vocab_size] per generated token
-    step_log_probs = []
-    for step_idx, step_logits in enumerate(outputs.scores):
-        token_id = gen_tokens[step_idx]
-        log_probs = torch.log_softmax(step_logits[0], dim=-1)
-        step_log_probs.append(log_probs[token_id].item())
-
-    return sum(step_log_probs) / len(step_log_probs)
+    outputs = model(**inputs)
+    next_token_logits = outputs.logits[0, -1, :]
+    probs = torch.softmax(next_token_logits, dim=-1)
+    log_probs = torch.log(probs + 1e-12)
+    entropy = -(probs * log_probs).sum().item()
+    return -entropy
 
 
-def score_chunk_igp(chunk: str, question: str, model, tokenizer, max_new_tokens: int = 20) -> float:
+def score_chunk_igp(chunk: str, question: str, model, tokenizer) -> float:
     """
     Computes the Information Gain Pruning (IGP) utility score for a single chunk:
         info_gain = conf_chunk - conf_none
-    where conf_x is the mean per-token log-probability of a short (~20 token)
-    greedy draft answer generated using context x. Higher score means this
-    chunk made the generator noticeably more decisive about the answer than
-    it was with no evidence at all; a negative score means the chunk actively
-    made the model less decisive (a real, useful signal to prune it).
+    where conf_x is the model's next-token decisiveness (see
+    _next_token_confidence) when about to answer using context x. Higher
+    score means this chunk made the generator noticeably more decisive about
+    the answer than it was with no evidence at all; a negative score means
+    the chunk actively made the model less decisive (a real, useful signal
+    to prune it).
     """
     prompt_with = f"Context: {chunk}\n\nQuestion: {question}\nAnswer:"
     prompt_without = f"Question: {question}\nAnswer:"
 
-    conf_chunk = _generate_draft_logprob(prompt_with, model, tokenizer, max_new_tokens)
-    conf_none = _generate_draft_logprob(prompt_without, model, tokenizer, max_new_tokens)
+    conf_chunk = _next_token_confidence(prompt_with, model, tokenizer)
+    conf_none = _next_token_confidence(prompt_without, model, tokenizer)
 
     return conf_chunk - conf_none
 
@@ -84,11 +89,10 @@ def prune_chunks(
     max_eval_chunks: int = 10
 ) -> tuple[list[str], list[dict]]:
     """
-    Scores retrieved candidate chunks sequentially (deliberately not batched,
-    to keep peak VRAM usage predictable on a 4GB card -- batching the N draft
-    generations into one call is a valid future speed optimization, see
-    docs/ARCHITECTURE.md §2, but changes memory behavior so it's kept out of
-    this first correctness pass).
+    Scores retrieved candidate chunks sequentially. Each chunk's score is a
+    single forward pass (see _next_token_confidence) rather than a multi-token
+    generation, so this is cheap even unbatched -- no VRAM-driven need to
+    batch it, unlike the original draft-generation version.
     Returns (kept_chunks, scored_records), sorted by information gain descending.
     """
     if not chunks:
@@ -96,7 +100,7 @@ def prune_chunks(
 
     # conf_none only depends on the question, not the chunk -- compute it once
     prompt_without = f"Question: {question}\nAnswer:"
-    conf_none = _generate_draft_logprob(prompt_without, model, tokenizer)
+    conf_none = _next_token_confidence(prompt_without, model, tokenizer)
 
     eval_candidates = chunks[:max_eval_chunks]
     scored_records = []
@@ -104,7 +108,7 @@ def prune_chunks(
     for idx, chunk in enumerate(eval_candidates):
         try:
             prompt_with = f"Context: {chunk}\n\nQuestion: {question}\nAnswer:"
-            conf_chunk = _generate_draft_logprob(prompt_with, model, tokenizer)
+            conf_chunk = _next_token_confidence(prompt_with, model, tokenizer)
             score = conf_chunk - conf_none
         except Exception:
             # Fallback neutral score if unexpected tensor error -- keep the

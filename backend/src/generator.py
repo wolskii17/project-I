@@ -141,7 +141,8 @@ def generate_with_confidence(
     context_block = "\n\n".join(context_chunks) if context_chunks else "No supporting context retrieved."
     prompt = (
         f"You are a helpful and factual AI assistant. Answer the question directly using the provided context. "
-        f"Give only the final answer. Do not describe the steps you are taking or explain your reasoning process.\n\n"
+        f"Give only the final answer, in one or two sentences. Do not describe the steps you are taking, explain "
+        f"your reasoning process, or perform any calculation the question did not explicitly ask for.\n\n"
         f"Context:\n{context_block}\n\n"
         f"Question: {question}\nAnswer:"
     )

@@ -16,19 +16,23 @@ Five stages, run per user question. During evaluation, run the pipeline **twice 
 ## 2. Evidence Pruning — Information Gain Pruning (IGP), compute-adapted
 Paper A's original method scores generator-utility richly; the full version is too expensive to reproduce exactly on 4GB VRAM (would require running the generator on many passage subsets). This is the adapted, cheaper version — document it explicitly as an adaptation in the report, same as the Paper B proxy signal in §3.
 
-**Method: single-chunk marginal confidence**
+**Method: single-chunk marginal confidence, via next-token entropy (revised 2026-09-16)**
 
 For each question, after FAISS retrieves the top-N candidates (e.g. N=10):
-1. **Baseline confidence** — generate a short draft answer using *no* context (just the question), greedily, capped at ~20 tokens. Record the average per-token log-probability of that generation: `conf_none`.
-2. **Per-chunk confidence** — for each of the N candidates individually, generate a short draft answer using *only that one chunk* as context, same greedy/short-generation settings. Record `conf_chunk_i`.
-3. **Information gain score:** `info_gain_i = conf_chunk_i - conf_none`. This is literally "how much more decisive does this one passage make the model" — the spirit of Paper A's generator-utility framing, at single-passage granularity instead of full-subset search.
+1. **Baseline confidence** — with the prompt `"Question: {question}\nAnswer:"` (no context), run one forward pass (no generation) and take the model's predicted probability distribution over the very next token. Record `conf_none = -entropy(that distribution)` — negative Shannon entropy, so a more decisive (peaked) distribution scores higher.
+2. **Per-chunk confidence** — for each of the N candidates individually, build the prompt `"Context: {chunk}\n\nQuestion: {question}\nAnswer:"`, run the same single forward pass, record `conf_chunk_i = -entropy(...)`.
+3. **Information gain score:** `info_gain_i = conf_chunk_i - conf_none`. This is literally "how much more decisive does this one passage make the model about how it's about to start answering" — the spirit of Paper A's generator-utility framing, at single-passage, single-forward-pass granularity instead of full-subset search.
 4. Rank candidates by `info_gain_i` descending; keep the top-K (e.g. K=3–4) or everything with positive gain; discard the rest.
 5. Feed only the surviving chunks — concatenated — into the real final-answer generation (stage 5).
 
+**Why next-token entropy and not a generated draft's average log-probability (original 2026-09-12 version, since replaced):** the original version of this method generated a short (~20 token) greedy draft answer per condition and averaged the per-token log-probability across it. Averaging over a *variable-length* generation structurally rewards short, generic completions over long, specific ones, independent of correctness — a short, fluent refusal like "I don't have enough information" hits a natural, high-probability stopping point fast, while correctly enumerating several specific, less-common phrases (e.g. a benefits list with terms like "Culture Ambassador Group") forces 20 tokens of harder, lower-probability predictions with no early out. On a real run, this caused IGP to prune away the single chunk actually relevant to a "list the benefits and perks" question, in favor of keeping chunks that let the model produce a confident non-answer. Scoring the entropy of a single next-token prediction instead removes the length confound entirely — it's blind to how long or jargon-heavy the eventual full answer will be, testing only whether the evidence gives the model a genuinely stronger pull toward a specific first word versus feeling directionless. Full incident and reasoning: `docs/CHANGELOG.md` 2026-09-16.
+
+**Trade-off to be upfront about:** this narrows the signal to the *first* token only, rather than the whole draft answer — in principle a passage could nudge a confident first word and the model could still wander off-topic afterward. This is a deliberate trade of "richer but systematically biased" for "narrower but unbiased," reasonable given the single-forward-pass compute budget; a middle ground (e.g. scoring the first few tokens with length normalization) is a candidate refinement, not yet implemented.
+
 **Implementation notes:**
-- The N single-chunk draft generations are independent of each other — batch them into one `generate()` call rather than looping, for speed.
-- Get per-token log-probs via `output_scores=True, return_dict_in_generate=True` on `generate()`, then `torch.log_softmax` over the returned scores.
-- Cost estimate on a 4-bit 1.5B model: N≈10 short generations (~15–20 tokens each), batched, should be a few seconds per question on the RTX 3050 Ti — tractable across a 250–350-question eval set, though budget real wall-clock time for a full baseline+treatment run (each question does this only for the treatment condition, since baseline skips pruning entirely).
+- Each chunk's score is now one forward pass (`model(**inputs)`, no `generate()` call), not a 20-token generation loop — cheaper than the original version, so there's no VRAM-driven need to batch the N candidates together (unlike the original draft-generation version, which suggested batching for speed).
+- Get the next-token distribution via `outputs.logits[0, -1, :]`, softmax, then Shannon entropy `-(probs * log(probs)).sum()`.
+- Cost estimate on a 4-bit 1.5B model: N≈10 single forward passes per question is faster than the original ~20-token-generation version — comfortably tractable across a 250–350-question eval set.
 
 ## 3. Confidence / Hallucination Signal
 Cost-adapted substitute for Paper B's full attention-divergence probe (see `docs/PROJECT_SPEC.md` §3, Paper B implementation note, for why).
