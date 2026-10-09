@@ -1,0 +1,232 @@
+% Working draft based on the project repository as of 2026-10-09.
+% IEEE Access uses the ieeeaccess class. Obtain ieeeaccess.cls and the official
+% support files from the IEEE Access/IEEE author template package before compiling.
+% This source is not submission-ready: replace all [TODO] fields, re-run experiments,
+% verify every citation, and update results from the final evaluation.
+\documentclass{ieeeaccess}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\newcommand{\clip}[3]{\min\!\left(#3,\max\!\left(#2,#1\right)\right)}
+
+\begin{document}
+
+% IEEE-assigned publication history and DOI should not be fabricated in a draft.
+% Uncomment/fill these commands only if the official template instructions require it.
+% \history{Date of publication [to be assigned], date of current version [to be assigned].}
+% \doi{[to be assigned by IEEE]}
+
+\title{Uncertainty-Aware Evidence Pruning for Hallucination-Resistant Retrieval-Augmented Generation}
+
+\author{\uppercase{Varun R. Panicker}\authorrefmark{1},
+\uppercase{Kailash Murali T.}\authorrefmark{1}}
+
+\address[1]{School of Computer Science and Engineering (SCOPE), Vellore Institute of Technology, Chennai, Tamil Nadu, India (e-mail: \todo{author email addresses})}
+
+\tfootnote{\todo{Add an accurate funding/support statement. Do not claim support that was not received.}}
+\markboth{Panicker \headeretal: Uncertainty-Aware Evidence Pruning for RAG}
+{Panicker \headeretal: Uncertainty-Aware Evidence Pruning for RAG}
+\corresp{Corresponding author: \todo{select corresponding author} (e-mail: \todo{email address}).}
+
+\begin{abstract}
+Retrieval-augmented generation (RAG) supplements a language model with retrieved passages, but irrelevant, redundant, or conflicting evidence can distract generation and does not guarantee factual grounding. This paper presents an inference-time RAG implementation that combines dense retrieval, a compute-adapted Information Gain Pruning (IGP) stage, and a lightweight answer-uncertainty proxy. The pipeline chunks documents, embeds them using a sentence-transformer, retrieves candidate passages using FAISS, and scores each passage through the change in the entropy of the generator's next-token distribution when that passage is included. A quantized Qwen2.5-1.5B-Instruct model generates the answer. The confidence proxy combines normalized mean token predictive entropy with the cosine similarity between embeddings of two low-temperature answer samples, and applies a single threshold to the resulting score. In the repository's existing six-question pilot, IGP reduced the average count of unrelated distractor passages passed to generation from three to one. However, all six baseline answers and all six IGP answers remained above the placeholder confidence threshold, including the out-of-corpus test question. These preliminary observations suggest that evidence pruning can reduce some distractor use in the constructed pilot, but they do not validate the confidence signal or establish generalizable improvements in hallucination detection. A larger labeled evaluation set, principled calibration, and a held-out baseline-versus-pruned experiment are required before final claims can be made.
+\end{abstract}
+
+\begin{keywords}
+confidence calibration, evidence pruning, hallucination detection, information gain pruning, retrieval-augmented generation, uncertainty estimation.
+\end{keywords}
+
+\titlepgskip=-15pt
+\maketitle
+
+\section{Introduction}
+Large language models (LLMs) can produce fluent but incorrect or unsupported responses. Retrieval-augmented generation (RAG) supplements model generation with external passages retrieved at inference time, allowing answers to draw on a non-parametric knowledge source \cite{lewis2020rag}. Nevertheless, ordinary retrieval ranks passages largely by query relevance, not by whether each passage helps the generator answer the specific question. Redundant, irrelevant, or conflicting passages can therefore remain in the context and influence generation in undesirable ways.
+
+This work studies two related decisions in a resource-constrained RAG pipeline: which retrieved passages should be passed to the generator, and how to estimate the reliability of the generated answer. For evidence selection, the system implements a compute-adapted form of Information Gain Pruning (IGP), inspired by Song \emph{et al.} \cite{song2026igp}. For answer uncertainty, it combines token-level predictive entropy with semantic consistency between two low-temperature answer samples. This is a proxy inspired by research on semantic uncertainty and internal model signals; it does not reproduce the attention-divergence method of van Dijk \cite{vandijk2026attention}.
+
+The central empirical question is whether IGP changes the behaviour of a calibrated answer-confidence signal while maintaining or improving factual correctness. A lower rate of confidence flags is not, by itself, evidence of fewer hallucinations: it can also arise from a system becoming overconfident. Thus, answer correctness, false flags, missed errors, calibration, evidence use, and latency must be assessed together.
+
+\subsection{Contributions}
+The intended contributions are: (1) an end-to-end, inference-only RAG implementation for limited local hardware; (2) a single-passage, next-token-entropy approximation of generator-aligned evidence pruning; (3) a bounded confidence proxy combining generation entropy and two-sample semantic consistency; and (4) a controlled evaluation protocol with calibration separated from the final comparison. These contributions concern the integration and evaluation of existing ideas rather than a claim to have invented IGP or entropy-based uncertainty estimation.
+
+\subsection{Research questions}
+The study asks whether IGP reduces irrelevant/confusable evidence, how it affects answer correctness and abstention, whether the proposed confidence score correlates with correctness after calibration, and what the total latency cost of pruning is. The final study will compare an unpruned top-$k$ baseline with an IGP treatment on identical held-out questions.
+
+\section{Related Work}
+\subsection{Retrieval-Augmented Generation and Context Pruning}
+Lewis \emph{et al.} introduced a retrieval-augmented generation framework that combines a parametric generator with retrieved evidence \cite{lewis2020rag}. Context-compression methods such as LongLLMLingua and LLMLingua-2 target long-context efficiency through prompt compression \cite{longllmlingua,llmlingua2}. PruningRAG explores pruning over multiple knowledge sources \cite{pruningrag}. These approaches address the broader problem of reducing the cost or adverse effects of unnecessary context.
+
+Song \emph{et al.} propose IGP, which scores retrieved passages using a generator-aligned utility signal instead of relying exclusively on retriever similarity \cite{song2026igp}. The present code adopts the motivation but uses a cheaper per-passage next-token-entropy difference to fit the team's 4-GB-VRAM hardware constraint. It should therefore be described as an adaptation, not a faithful reproduction of the original passage-subset optimization procedure.
+
+\subsection{Uncertainty and Hallucination Estimation}
+Predictive entropy measures uncertainty in a probability distribution over next-token predictions. Semantic uncertainty methods consider variation in meaning across generated outputs; Farquhar \emph{et al.} use semantic entropy to detect hallucinations \cite{farquhar2024semantic}, building on semantic uncertainty work by Kuhn \emph{et al.} \cite{kuhn2023semantic}. Van Dijk investigates attention-divergence signals as a white-box predictor of answer correctness \cite{vandijk2026attention}. Unlike that method, this project does not extract attention matrices or train a logistic-regression probe. It uses the mean token entropy available during generation and the embedding cosine similarity of two answer samples as a low-cost proxy.
+
+\subsection{Confidence Calibration}
+Confidence is not equivalent to correctness. Work on neural-network calibration, including Guo \emph{et al.}, motivates measuring the relationship between stated confidence and empirical accuracy \cite{guo2017calibration}. Accordingly, the final experiment must select all score normalization choices and the decision threshold using a labeled calibration split and freeze them before comparing baseline and IGP on held-out data.
+
+\section{System Overview}
+The system consists of five stages: (1) text chunking; (2) embedding and indexing; (3) dense retrieval; (4) evidence pruning; and (5) answer generation and uncertainty scoring. The current implementation uses Python, all-MiniLM-L6-v2 sentence embeddings, FAISS, and a 4-bit quantized Qwen2.5-1.5B-Instruct generator. The working demonstration is a Streamlit application, with a command-line interface for scripted runs. The project targets a laptop with an NVIDIA RTX 3050 Ti and 4 GB of VRAM; development is documented in WSL2 Ubuntu because the recorded native-Windows package combination caused an access violation.
+
+\begin{table}[t]
+\caption{Pipeline Components}
+\label{tab:pipeline}
+\centering
+\scriptsize
+\begin{tabular}{p{0.18\columnwidth}p{0.32\columnwidth}p{0.40\columnwidth}}
+\toprule
+Stage & Component & Function \\
+\midrule
+1 & Chunker & Splits source documents into overlapping chunks. \\
+2 & Embedder/index & Creates dense vectors and builds the FAISS index. \\
+3 & Retriever & Retrieves the top-$k$ candidates for a question. \\
+4 & IGP pruner & Scores candidates and retains the top-$k_{\mathrm{keep}}$ evidence. \\
+5 & Generator/scorer & Produces an answer, computes entropy and consistency, and emits a confidence flag. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Methodology}
+\subsection{Baseline and Treatment}
+For each question, both conditions use the same candidate corpus and retrieve the same top-$k$ passages. In the baseline, every retrieved passage is passed to the generator. In the treatment, IGP scores these candidate passages and only the highest-scoring $k_{\mathrm{keep}}$ passages are retained. The confidence function, threshold, prompt, and decoding settings must remain identical across conditions. The code was corrected to prevent the baseline from being inadvertently limited to $k_{\mathrm{keep}}$ passages.
+
+\subsection{Compute-Adapted Information Gain Pruning}
+Let $q$ denote a question and $p$ a candidate passage. Let $H(p,q)$ be the Shannon entropy of the model's next-token distribution for the prompt containing both passage and question, and let $H(\emptyset,q)$ be the corresponding entropy for the question without evidence. The implemented per-passage score is
+\begin{equation}
+ s_{\mathrm{IGP}}(p,q) = H(\emptyset,q)-H(p,q).
+ \label{eq:igp}
+\end{equation}
+Equivalently, the score is the change in negative entropy when the passage is added. A positive value indicates that the next-token distribution becomes more concentrated. The no-context term is computed once per question; each passage is scored independently by a forward pass, the candidates are sorted in descending order, and the top $k_{\mathrm{keep}}$ are retained.
+
+This is a single-passage marginal approximation motivated by IGP, not the full scoring objective from the original paper \cite{song2026igp}. It is cheaper than generating a draft answer for each candidate. Its main limitation is that first-token decisiveness may not reflect the truth of the complete answer or whether every answer claim is grounded in the passage.
+
+\subsection{Entropy and Consistency Confidence Proxy}
+For the generated answer, let $\bar H$ denote mean predictive entropy over its generated tokens. The current implementation maps it to a bounded entropy-confidence component using a scale parameter $s$:
+\begin{equation}
+ C_H = \operatorname{clip}\!\left(1-\frac{\bar H}{2s},0,1\right).
+ \label{eq:entropyconf}
+\end{equation}
+Two low-temperature answers are embedded into vectors $e_1$ and $e_2$ using a sentence-transformer. The consistency component is
+\begin{equation}
+ C_S=\operatorname{clip}\!\left(\cos(e_1,e_2),0,1\right).
+\end{equation}
+The combined score and flag rule are
+\begin{equation}
+ C=\alpha C_H+(1-\alpha)C_S,\qquad
+ \mathrm{flag}=\mathbb{1}[C<\tau].
+ \label{eq:combined}
+\end{equation}
+The repository currently sets $\alpha=0.5$, $s=0.3$, and $\tau=0.5$. The values $s$ and $\tau$ are placeholders, and the weight also requires calibration review. The score must not be interpreted as a calibrated probability of correctness until this is empirically demonstrated. Similar-sounding but incorrect answers can have high embedding similarity; similarly, a language model can confidently generate a fact not supported by the retrieved context.
+
+\subsection{Calibration Protocol}
+The planned protocol reserves approximately 15--20\% of the labeled evaluation set for calibration. The unpruned baseline is run on this split, with each score paired to a correctness label. Any score normalization, component weight, and threshold selection must be finalized on this data only. Candidate threshold rules include maximizing Youden's $J$ on the receiver operating characteristic (ROC) curve or setting a predeclared maximum false-flag rate among correct answers. The exact rule should be selected before inspecting held-out treatment outcomes.
+
+After calibration, the complete mapping and threshold are frozen and applied unchanged to both baseline and IGP treatment on the remaining test set. Evaluation should include a reliability diagram and expected calibration error (ECE), as well as sensitivity to incorrect answers, false-flag rate on correct answers, and ROC-AUC when the sample size supports it. With a small calibration set, bins and confidence intervals should be reported transparently and conclusions should remain cautious.
+
+\subsection{Evaluation Set and Metrics}
+The project plan targets approximately 250--350 question-answer pairs, including around 150--200 examples from SQuAD and/or TriviaQA and about 80--150 manually verified questions from a bounded public domain corpus. The domain topic and final data manifest remain \todo{to be confirmed}. The evaluation should include answerable questions, unanswerable/out-of-corpus questions, distractors, near-confusable entities, and conflicting or superseded facts.
+
+The planned metrics are exact match and token F1 where appropriate; semantic correctness under a documented adjudication policy; evidence relevance and wrong-entity passage use; flag rate; false-flag rate on correct answers; missed-error rate among incorrect answers; calibration error; context-token reduction; and end-to-end latency. Character count may be used as a temporary proxy but should not be described as an exact token count.
+
+\section{Implementation and Reproducibility}
+The pipeline is implemented in \texttt{backend/src/} with modules for chunking, embedding/indexing, retrieval, pruning, generation, and orchestration. \texttt{backend/app.py} provides the working Streamlit demonstration and \texttt{backend/cli.py} supports scripted queries. The repository's revised ten-question confusable-entity evaluation script had not been validated on real hardware according to the latest committed handoff note. No automated regression suite is documented in the current repository snapshot; manual smoke testing is the current baseline.
+
+The committed pilot predates later changes to the pruning scorer and answer prompt. Therefore, it must be rerun before its numeric findings are treated as results for the current code. A reproducibility package should record the Git commit, Python and package versions, model revisions and quantization settings, dataset/split hashes, prompts, decoding parameters, seed policy, hardware, and raw question-level outputs.
+
+\section{Preliminary Results}
+\subsection{Six-Question Pilot}
+The existing \texttt{eval_results.md} records an exploratory six-question pilot using a constructed role-description corpus with three unrelated distractor passages. The same full candidate set was used in both conditions, so evidence reduction in the treatment is attributable to the pruning stage within this pilot design. The pilot is small and predates later code changes; it is reported here only to guide the next experiment.
+
+\begin{table*}[t]
+\caption{Recorded pilot observations (historical, uncalibrated results). B denotes baseline; T denotes IGP treatment.}
+\label{tab:pilot}
+\centering
+\scriptsize
+\begin{tabular}{c p{0.22\textwidth} c c c c p{0.16\textwidth}}
+\toprule
+Q & Case & Distractors B & Distractors T & Score B & Score T & Flag B / T \\
+\midrule
+Q1 & In-corpus factoid & 3/3 & 0/3 & 0.823 & 0.903 & Confident / Confident \\
+Q2 & In-corpus factoid & 3/3 & 1/3 & 0.889 & 0.797 & Confident / Confident \\
+Q3 & Broad/list & 3/3 & 2/3 & 0.864 & 0.815 & Confident / Confident \\
+Q4 & Broad/list & 3/3 & 1/3 & 0.789 & 0.773 & Confident / Confident \\
+Q5 & Narrow factoid & 3/3 & 1/3 & 0.773 & 0.767 & Confident / Confident \\
+Q6 & Out-of-corpus & 3/3 & 1/3 & 0.832 & 0.864 & Confident / Confident \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Across the six questions, the baseline used all three unrelated distractor passages each time. The treatment used an average of one distractor, a two-thirds reduction in distractor count in this small pilot. The treatment still retained two distractors for the broad/list question. The combined confidence score increased in two cases and decreased in four. All answers in both conditions were labelled ``Confident'' at the placeholder threshold of 0.5, including the out-of-corpus item. Thus, the pilot does not demonstrate that the confidence mechanism detects unsupported answers, and the flag rate is not interpretable as a validated hallucination metric.
+
+\subsection{Final Held-Out Results --- Required Before Submission}
+\begin{table}[t]
+\caption{Final comparison template}
+\label{tab:finalresults}
+\centering
+\scriptsize
+\begin{tabular}{p{0.38\columnwidth}p{0.20\columnwidth}p{0.20\columnwidth}p{0.14\columnwidth}}
+\toprule
+Metric & Baseline & IGP & Difference \\
+\midrule
+Exact match / F1 & \todo{value} & \todo{value} & \todo{value} \\
+Correct-answer rate & \todo{value} & \todo{value} & \todo{value} \\
+Low-confidence flag rate & \todo{value} & \todo{value} & \todo{value} \\
+False-flag rate & \todo{value} & \todo{value} & \todo{value} \\
+Missed-error rate & \todo{value} & \todo{value} & \todo{value} \\
+ECE / ROC-AUC & \todo{value} & \todo{value} & \todo{value} \\
+Context tokens & \todo{value} & \todo{value} & \todo{value} \\
+End-to-end latency & \todo{value} & \todo{value} & \todo{value} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\todo{Replace this subsection with final results only after the labeled evaluation set is completed, the confidence mapping and threshold are frozen, and the current code passes a fresh full run. Include sample sizes, uncertainty intervals, ablations, and negative findings.}
+
+\section{Discussion}
+The pilot suggests that an evidence-pruning module can reduce passage-level distractor exposure in a constructed corpus. It does not establish better answer correctness, generalization across domains, or a lower hallucination rate. The confidence score did not consistently increase after pruning, and the uncalibrated rule did not flag the deliberately unsupported question. These observations reinforce the need to judge confidence against labeled correctness rather than use the score or flag rate as a substitute for evaluation.
+
+The method has several limitations. The per-passage score is based on one next-token distribution, not a complete answer likelihood or a direct evidence-attribution check. Two incorrect answers can agree semantically. A small quantized model may behave differently from larger hosted models, and stochastic generation introduces variation. Dataset leakage, a weak calibration split, inconsistent answer adjudication, or tuning after seeing test results would compromise the comparison. The evaluation should report false negatives among incorrect answers as well as false positives among correct answers, and include latency added by pruning.
+
+\section{Conclusion and Future Work}
+This manuscript describes an implemented RAG pipeline combining dense retrieval, a compute-adapted IGP scorer, quantized answer generation, and an entropy-plus-consistency confidence proxy. The current evidence supports only a preliminary observation that the treatment reduced unrelated passage use in a six-question pilot. It does not validate hallucination detection: all pilot answers were labelled confident using placeholder parameters. The next steps are to reconcile the pilot artifacts, execute the revised confusable-entity evaluation, construct and verify the full labeled dataset, calibrate and freeze the confidence mapping and threshold, and run the final held-out comparison. A confidence-gated evidence-expansion retry remains a separate optional experiment and should follow, not precede, completion of the core evaluation.
+
+\section*{Acknowledgment}
+The authors should replace this paragraph with a truthful funding and assistance statement. Because this draft was prepared with assistance from OpenAI ChatGPT (GPT-6) for manuscript structure and initial prose in Sections I--VIII, the authors must independently verify, edit, and disclose any retained AI-generated content according to the current IEEE Access policy before submission. The authors remain responsible for all technical claims, references, equations, and reported results.
+
+\begin{thebibliography}{99}
+\bibitem{lewis2020rag} P. Lewis \emph{et al.}, ``Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,'' in \emph{Advances in Neural Information Processing Systems}, vol. 33, 2020, pp. 9459--9474.
+\bibitem{song2026igp} Z. Song, Y. Zhou, X. Kong, J. Jiao, X. Bao, X. You, X. Shi, Y. Zhou, and H. Qi, ``Less is More for RAG: Information Gain Pruning for Generator-Aligned Reranking and Evidence Selection,'' arXiv:2601.17532, 2026. [Online]. Available: \url{https://arxiv.org/abs/2601.17532}.
+\bibitem{vandijk2026attention} G. van Dijk, ``Detecting Hallucinations in Large Language Models via Internal Attention Divergence Signals,'' arXiv:2605.05025, 2026. [Online]. Available: \url{https://arxiv.org/abs/2605.05025}.
+\bibitem{farquhar2024semantic} S. Farquhar, J. Kossen, L. Kuhn, and Y. Gal, ``Detecting hallucinations in large language models using semantic entropy,'' \emph{Nature}, vol. 630, pp. 625--630, 2024.
+\bibitem{kuhn2023semantic} L. Kuhn, Y. Gal, and S. Farquhar, ``Semantic Uncertainty: Linguistic Invariances for Uncertainty Estimation in Natural Language Generation,'' in \emph{International Conference on Learning Representations}, 2023.
+\bibitem{longllmlingua} H. Jiang \emph{et al.}, ``LongLLMLingua: Accelerating and Enhancing LLMs in Long Context Scenarios via Prompt Compression,'' arXiv:2310.06839, 2023. [Online]. Available: \url{https://arxiv.org/abs/2310.06839}.
+\bibitem{llmlingua2} H. Jiang \emph{et al.}, ``LLMLingua-2: Data Distillation for Efficient and Faithful Task-Agnostic Prompt Compression,'' arXiv:2403.12968, 2024. [Online]. Available: \url{https://arxiv.org/abs/2403.12968}.
+\bibitem{pruningrag} S. Yu, M. Cheng, J. Yang, J. Ouyang, Y. Luo, C. Lei, Q. Liu, and E. Chen, ``Multi-Source Knowledge Pruning for Retrieval-Augmented Generation: A Benchmark and Empirical Study,'' arXiv:2409.13694, 2024. [Online]. Available: \url{https://arxiv.org/abs/2409.13694}.
+\bibitem{guo2017calibration} C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On Calibration of Modern Neural Networks,'' in \emph{Proceedings of the 34th International Conference on Machine Learning}, PMLR, vol. 70, 2017, pp. 1321--1330.
+\bibitem{squad} P. Rajpurkar, J. Zhang, K. Lopyrev, and P. Liang, ``SQuAD: 100,000+ Questions for Machine Comprehension of Text,'' in \emph{Proceedings of EMNLP}, 2016, pp. 2383--2392.
+\bibitem{triviaqa} M. Joshi, E. Choi, D. S. Weld, and L. Zettlemoyer, ``TriviaQA: A Large Scale Distantly Supervised Challenge Dataset for Reading Comprehension,'' in \emph{Proceedings of ACL}, 2017, pp. 1601--1611.
+\bibitem{sentencebert} N. Reimers and I. Gurevych, ``Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks,'' in \emph{Proceedings of EMNLP-IJCNLP}, 2019, pp. 3982--3992.
+\end{thebibliography}
+
+% IEEE Access submission guidelines request biographies for all authors.
+% Add short, fact-checked bios below the references using the official class syntax
+% when ready; no author photos are included in this starter draft.
+\begin{IEEEbiography}{Varun R. Panicker}
+\todo{Add a short, verified author biography.}
+\end{IEEEbiography}
+\begin{IEEEbiography}{Kailash Murali T.}
+\todo{Add a short, verified author biography.}
+\end{IEEEbiography}
+
+\end{document}

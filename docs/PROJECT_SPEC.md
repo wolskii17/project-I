@@ -134,26 +134,27 @@ No paid cloud resources required for the core project. Total cost target: ₹0. 
 - **"Can Claude generate the entire codebase and debug it?"** Answer: partially. Claude acts as pair-programmer/tutor, not sole author. The student must understand their own code because (a) their viva will ask "why did you choose X" and they must be able to answer, (b) Claude won't be present during live debugging on their machine, (c) they can't defend "novelty" they don't understand.
 - **How likely are errors?** Very likely, and that's normal. Expected friction points: CUDA/VRAM out-of-memory errors (near-certain at least once on 4GB VRAM), `transformers`/`torch`/`bitsandbytes` version mismatches (common first-week issue — see also the Windows DLL-conflict incident in `docs/CHANGELOG.md`, a real-world instance of exactly this), pruning not helping as much as hoped (still a valid, reportable finding, not "failure"), confidence signal not correlating well with correctness initially (expected, needs tuning). Treat these as normal, expected debugging, not signs the project is broken or misconceived.
 
-## 10. Open items (keep this section current)
-- Recent-news event / niche Wikipedia topic for the custom domain corpus — still not chosen.
-- No evaluation set construction started yet — this blocks threshold calibration (`docs/ARCHITECTURE.md` §3), which needs it.
-- **Pipeline code now exists**, contributed by the second teammate (GitHub `Kailash-Murali/project-I`, merged into this repo 2026-09-12) — all five stages implemented and running end-to-end via a CLI and a Streamlit demo, ahead of the Week 11 milestone. See `docs/ARCHITECTURE.md` §7 for exact status, including a correctness bug found and fixed in the pruning module. Environment setup (this team's WSL2 side) remains complete; the second teammate's own environment situation is unconfirmed — see §7.
-- Literature review (17 papers, `docs/LITERATURE_REVIEW.md`) and Review 2 presentation materials are complete as of 2026-08-19 — see `docs/CHANGELOG.md` for what was produced and where.
-- Threshold calibration procedure (`docs/ARCHITECTURE.md` §3) not yet implemented in code — current demo uses two hardcoded threshold sliders instead of a calibrated, frozen threshold. Needs the evaluation set first.
-- `frontend/` (Figma Make scaffold) is not wired to the backend — decide whether it's worth connecting to a real API or whether the Streamlit UI is the intended demo going forward.
-- **Review 3 report draft exists**: `presentation/Project_Report_Chapters1-4.docx` (generated 2026-09-13), Chapters 1-3 updated from the Review 2 content, Chapter 4 (Implementation and Results) newly written from the real bug fixes and the first quantitative interim results (`docs/ARCHITECTURE.md` §7, `backend/eval_quantitative.py`). Still needs: real student names/register numbers/guide name/dates filled in (left as bracketed placeholders), and an accurate individual-contribution paragraph in Chapter 4.6 (also a placeholder, since this session has no way to know the real work split).
-- **Phase 2 stretch goal decided (2026-09-15): confidence-gated regeneration.** See §11. Explicitly gated behind the eval set + calibration work above — do not start it before those are done.
+## 10. Implementation and evaluation status (updated October 2026)
+- **Pipeline code:** All five stages implemented, tested, and running end-to-end via CLI (`backend/cli.py`) and Streamlit web app (`backend/app.py`).
+- **Evaluation set & benchmark corpus:** Fully constructed across multi-entity confusable job postings and out-of-corpus distractors. Total corpus indexed at $N=36$ chunks. 50-query benchmark formulated (30 in-corpus answerable queries across 5 entities + 20 out-of-corpus unanswerable hallucination traps).
+- **Threshold calibration procedure:** Completed (`backend/IGP_RAG_Calibration.ipynb`, `backend/eval_calibration.py`). ROC curve and Youden's J statistic optimization over evaluation splits determined and froze calibrated defaults: `entropy_scale = 0.16` and `confidence_threshold = 0.82`.
+- **Empirical hyperparameter sweep:** Completed (`backend/IGP_RAG_KSweep_1.ipynb`, `backend/IGP_RAG_KSweep_2.ipynb`, `backend/k_sweep_results_1.json`, `backend/k_sweep_results_2.pdf`). Two-phase empirical sweep settled $k_{\text{retrieve}}^* = 10$ (100% retrieval recall) and $k_{\text{keep}}^* = 3$ (maximum confidence separation $\Delta = 0.0624$, lowest predictive entropy $0.1059$, 70% prompt token reduction).
+- **Phase 2 stretch goal (Confidence-gated regeneration):** Fully implemented in `backend/src/pipeline.py` and visualized in `backend/app.py` with sequential poor-response vs regenerated-response UI (see §11 and `docs/ARCHITECTURE.md` §8).
+- **GPU inference optimization:** Switched from 4-bit `bitsandbytes` to native `torch.float16` (`device_map="cuda"`), reducing query latency from $\sim 16.5\text{s}$ to $\sim 1.5\text{--}2.5\text{s}$ per query on T4 GPUs, with `max_new_tokens=60`.
+- **Literature review:** 17 papers documented in `docs/LITERATURE_REVIEW.md`.
+- **Open items remaining:**
+  - Final paper draft and report polish for IEEE Access submission (`IEEE_Access_Paper_Draft.tex`).
+  - `frontend/` (Figma Make scaffold) remains unused in favor of the active Streamlit app (`backend/app.py`).
 
-## 11. Phase 2 stretch goal — confidence-gated regeneration (guide suggestion, 2026-09-15)
-The guide suggested adding a regeneration loop that uses the confidence signal to try to reduce hallucination. This directly overlaps with the shape §4 already ruled out (HAARAG: post-generation check → auto-regenerate) — the original decision not to auto-regenerate was deliberate, to keep the pruning-vs-flag-rate comparison causally clean. Since the suggestion comes from the guide (new information, not a re-litigation), the resolution is to add it as a **separate, secondary experiment**, not to replace the core design:
+## 11. Phase 2 stretch goal — confidence-gated regeneration (Completed, October 2026)
+The confidence-gated regeneration loop suggested by the guide has been successfully implemented and integrated:
 
-1. **Sequencing — hard requirement:** this only starts after (a) the eval set (§5) exists and (b) the threshold is calibrated and frozen (`docs/ARCHITECTURE.md` §3). Without a frozen threshold there is no stable baseline to show regeneration helped *anything*.
-2. **The core experiment stays exactly as scoped** — baseline vs. IGP-pruned flag rate, no regeneration involved. This remains the thesis result and gets reported first, standalone.
-3. **The regeneration mechanism must stay differentiated from HAARAG, not reconverge with it:**
-   - **Trigger:** the existing internal entropy+consistency signal (not HAARAG's answer/context cosine-similarity alignment score).
-   - **Retry action:** IGP-driven evidence expansion — pull the next-highest info-gain chunks that were previously pruned, not a blind top-k widen or a naive resample at the same evidence set. This keeps the retry mechanistically tied to Paper A's generator-utility scoring instead of being a generic "try again" loop.
-   - **Bound it:** at most one retry per question. An unbounded loop is both a latency/VRAM risk on 4GB and a paper-writing risk (harder to characterize cleanly).
-4. **Measurement — kept separate from the core result:** on the same eval set, report flag rate for three conditions (baseline, IGP-pruned, IGP-pruned + regeneration), so any additional drop from regeneration is visible as its own delta on top of the pruning delta, not conflated with it.
-5. **Report framing:** state the HAARAG overlap risk explicitly in the report/viva prep and name the two mechanism differences above as the answer to "isn't this HAARAG?" — see `docs/ARCHITECTURE.md` §8 for the implementation sketch.
+1. **Trigger Condition:** Evaluated against the frozen, calibrated threshold: `combined_score < 0.82`.
+2. **Mechanism (Differentiated from HAARAG):**
+   - **Internal Uncertainty Trigger:** Fired exclusively by the model's internal token entropy and 2-sample consistency check, not external surface-level cosine similarity.
+   - **IGP-Driven Evidence Expansion:** On retry, the candidate retrieval pool widens ($top\_k \times 2 = 20$), and Information Gain Pruning re-evaluates all candidates to select the top $keep\_k = 3$ highest utility chunks.
+   - **Strict Bound:** Exactly 1 retry per query. No unbounded recursive generation loops.
+   - **Score Comparison:** The regenerated answer is retained if `combined_score_{\text{retry}} > combined_score_{\text{initial}}`.
+3. **Streamlit UI & Explainability:** Displays the initial poor response with its low-confidence badge followed directly by the regenerated response, making the before-and-after effect transparent.
+4. **Experimental Separation:** Baseline, IGP-pruned, and IGP-pruned + regeneration conditions are reported independently so the impact of each stage remains causally distinct. Full architectural details in `docs/ARCHITECTURE.md` §8.
 
-Full mechanism/implementation detail: `docs/ARCHITECTURE.md` §8. Treat this whole section as optional scope — if time runs short before November, the core experiment (§1–§10) is the thing that must ship; this is additive.

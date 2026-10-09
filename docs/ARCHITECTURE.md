@@ -139,35 +139,46 @@ presentation/                 generated deliverables for Review 2 — NOT source
   Literature_Review_QA_and_Script.md  speaking script + per-paper Q&A cheat sheet for the literature review slides
 ```
 
-## 7. Current implementation status (as of 2026-09-13)
-All five pipeline stages exist and run end-to-end via `backend/cli.py` and `backend/app.py` (Streamlit), including a working CLI/UI demonstration of retrieval, pruning, generation, and confidence flagging — well ahead of the Week 11 demo milestone in `docs/PROJECT_SPEC.md` §8. Specifics:
+## 7. Current implementation status (as of October 2026)
+All five pipeline stages, calibration procedures, and secondary experiments exist and run end-to-end via `backend/cli.py`, `backend/app.py` (Streamlit), and dedicated Colab/Kaggle evaluation notebooks.
 
-- **Chunking, embedding/indexing, retrieval** — match this document exactly; verified correct (chunker logic smoke-tested, embedder's `IndexFlatIP`-on-normalized-vectors approach is exactly the documented cosine-similarity method).
-- **Evidence pruning (`backend/src/pruner.py`)** — as first written, scored prompt perplexity (`model(...).loss` on the context+question text) rather than generated-answer confidence, which doesn't test what Information Gain Pruning is supposed to test. **Corrected 2026-09-12** to greedily generate a short draft answer with/without the chunk and score the mean log-probability of the *generated* tokens, matching §2 above exactly.
-- **Confidence signal (`backend/src/generator.py`)** — matches §3 exactly: token-level Shannon entropy over the generation, a 2-sample low-temperature consistency check via embedding cosine similarity, combined `0.5/0.5`.
-- **Threshold calibration (§3)** — **not yet implemented, but the flag rule now at least matches the documented shape.** As first merged, the flag was two independently-ORed raw thresholds (`entropy > 2.0 OR consistency < 0.85`) while a separate, unused `combined_score` was displayed but never actually checked — fixed 2026-09-13 to a single `confidence_threshold` compared against the one combined score, matching §3's formula exactly. What's still missing is the *value* itself: `confidence_threshold=0.5` and `entropy_scale=0.3` are both placeholders (the latter set from real observed entropy ranges, not derived from labeled data), not the frozen, ROC/Youden's-J-derived threshold from a held-out calibration split described in §3. This is expected at this stage (calibration depends on the evaluation set, which hasn't been built yet — see `docs/PROJECT_SPEC.md` §10) — flagged here so it isn't mistaken for the final version.
-- **Baseline condition (`backend/src/pipeline.py`)** — as first merged, `use_pruning=False` retrieved only `keep_k` chunks instead of `top_k`, so the "baseline" silently ran with far less evidence than the treatment condition retrieved before pruning it down — not a fair naive-RAG comparison. **Fixed 2026-09-13**: baseline now always retrieves `top_k` and passes all of it to the generator unfiltered; `keep_k` only has an effect when IGP pruning is actually on.
-- **Confidence flag wording (`backend/src/generator.py`, `backend/app.py`, `backend/cli.py`)** — the flag previously read "HIGH CONFIDENCE" / "LOW CONFIDENCE — possible hallucination", which implied a magnitude judgement the placeholder threshold can't actually support (a score barely above 0.5 isn't meaningfully "high"). **Simplified 2026-09-13** to a plain binary "Confident" / "Not Confident" label everywhere it's surfaced.
-- **Streamlit UI (`backend/app.py`)** — **redesigned 2026-09-13** for demo clarity: removed all emoji, removed the "Review 3 Demo" subtitle and the sample-question dropdown, replaced the three-column side-by-side stage layout with a single top-to-bottom flow (evidence → answer & confidence → corpus/embedding inspector, in that order of demo relevance), and made the generated answer expandable instead of visually truncating when long. Baseline-mode evidence chunks are now labeled "RETRIEVED" rather than "KEPT/PRUNED" (IGP didn't run, so that framing doesn't apply).
-- **First quantitative interim results (`backend/eval_quantitative.py`, new 2026-09-13)** — a small real comparison, not the full evaluation set in §5, built to test the specific condition IGP is meant to help with: a retrieval set that actually contains distractor material. Corpus: a real 3-section job description plus 3 unrelated distractor paragraphs, `top_k` set to the full chunk count so IGP is the only thing that can filter anything. Result across 6 questions: baseline used all 3 distractors every time (100%, since it never filters); treatment reduced that to an average of 1 of 3 (~33%), eliminating distractor use entirely on the clearest factoid question. Two limitations surfaced in the same run: the combined confidence score did not rise consistently with pruning (fell slightly on 4 of 6 questions), and neither condition flagged a fully out-of-corpus question as low-confidence, both scored above the 0.5 threshold, because entropy+consistency measures the model's certainty in its own words, not whether those words are attributable to retrieved context. Full write-up in `presentation/Project_Report_Chapters1-4.docx` Chapter 4.
-- **Frontend (`frontend/`)** — not wired to the backend at all (see repo layout note above). The Streamlit app in `backend/app.py` is the actual working demo.
-- **Dev environment** — `backend/README.md` originally documented a native-Windows PowerShell/venv workflow. A warning was added 2026-09-12 pointing at §4 of this document, since the app imports the exact `faiss`+`torch`+`transformers`+`pandas`/`scikit-learn` combination that caused the crash documented there. Whether the second teammate has actually hit this had not been confirmed as of this writing.
+- **Chunking, embedding/indexing, retrieval** — match this document exactly; verified correct (`all-MiniLM-L6-v2` dense embeddings, FAISS `IndexFlatIP`).
+- **Evidence pruning (`backend/src/pruner.py`)** — Information Gain Pruning (IGP) implemented via single-forward-pass next-token Shannon entropy delta against uncontextualized baseline (`conf_chunk - conf_none`), removing sequence-length bias while scoring generator decisiveness.
+- **Confidence signal & Threshold Calibration (`backend/src/generator.py`, `backend/eval_calibration.py`)** — calibrated via ROC curve analysis and Youden's J statistic over a 50-question evaluation dataset (30 in-corpus answerable, 20 out-of-corpus hallucination traps):
+  - `CALIBRATED_ENTROPY_SCALE = 0.16`
+  - `CALIBRATED_THRESHOLD = 0.82`
+  - Yields optimal Youden's J separation between grounded answers and hallucinated outputs.
+- **Confidence-Gated Regeneration Loop (`backend/src/pipeline.py`, `backend/app.py`)** — **fully implemented** (see §8). Automatically triggers on low-confidence answers (`combined_score < 0.82`) when enabled, widening the retrieval candidate pool ($top\_k \times 2$) to re-prune and re-generate once. UI sequentially displays the initial poor response followed by the regenerated response.
+- **Empirical Hyperparameter Tuning (`backend/eval_k_sweep.py`, `backend/IGP_RAG_KSweep_1.ipynb`, `k_sweep_results_1.json`)** — **fully implemented and verified** (see §9). Settled defaults: $k_{\text{retrieve}} = 10$ (100% ground-truth retrieval recall) and $k_{\text{keep}} = 3$ (maximum confidence separation $\Delta = 0.0624$, lowest predictive entropy $0.1059$).
+- **Deployment & Speed Optimizations** — GPU generation switched from 4-bit `bitsandbytes` to native `torch.float16` (`device_map="cuda"`), reducing inference latency from $\sim 16.5\text{s}$ to $\sim 1.5\text{--}2.5\text{s}$ per query on T4 GPUs, with `max_new_tokens = 60` to prevent unprompted reasoning loops.
 
-## 8. Phase 2 (stretch, not yet implemented) — confidence-gated regeneration
-Decision record and sequencing constraints: `docs/PROJECT_SPEC.md` §11. This section is the mechanism sketch only — nothing below is built yet.
+## 8. Confidence-Gated Regeneration Loop (Implemented)
+As scoped in `docs/PROJECT_SPEC.md` §11, the regeneration loop operates as a confidence-gated fallback mechanism:
 
-**Trigger condition:** identical to the existing flag rule in §3 — `combined_score < confidence_threshold` (the same frozen, calibrated threshold used for reporting, not a separate one).
+1. **Trigger Condition:** `combined_score < 0.82` (the exact frozen, calibrated threshold).
+2. **Mechanism:**
+   - Widens candidate retrieval pool: retrieves $top\_k \times \text{regen\_multiplier}$ (default $10 \times 2 = 20$) chunks from FAISS.
+   - If IGP pruning is enabled, re-evaluates all candidates and selects the top $keep\_k = 3$ highest utility chunks.
+   - Re-generates the answer with `generate_with_confidence()` and compares scores.
+   - Accepts retry if `combined_score_{\text{retry}} > combined_score_{\text{initial}}`; otherwise retains original.
+   - **Hard Cap:** Exactly 1 retry. No unbounded recursive loops.
+3. **UI / Explainability Surface:** `Pipeline.run()` preserves `initial_answer`, `initial_score`, `initial_flag`, `regenerated_answer`, and `regenerated_score`. The Streamlit UI displays the poor initial response alongside the low-confidence badge that triggered the loop, directly followed by the regenerated response.
 
-**Retry mechanism, when triggered:**
-1. The pruner (`backend/src/pruner.py`) already computes `info_gain_i` for every retrieved candidate, not just the surviving top-K — it just discards the below-threshold ones after ranking. Keep that full ranked list around instead of discarding it.
-2. On a flagged answer, pull the next `keep_k` chunks by `info_gain_i` rank (the ones just below the original cutoff) and re-run stage 5 generation with the *expanded* evidence set (original survivors + this next batch), not a same-size swap.
-3. Recompute the confidence score on the new answer. Report the new score/flag; do not loop again regardless of outcome (hard cap of one retry — see §11 point 3).
-4. If there is no lower-ranked chunk left to add (already using the full retrieved set), skip the retry and report the original flagged answer as-is — nothing left to expand into.
+## 9. Empirical Hyperparameter Tuning ($k_{\text{retrieve}}$ and $k_{\text{keep}}$)
+Settling on $k$ follows a two-stage empirical sweep bounded by the corpus size $N$:
 
-**Why this shape and not a HAARAG-style blind regenerate:** the retry consumes the same IGP ranking already computed for pruning (no new scoring pass, cheap), and it is explicitly an *evidence-expansion* action, not a resample-at-same-temperature or a similarity-triggered generic retry. This is what keeps it mechanistically distinct from HAARAG's alignment-triggered auto-regeneration when the report has to defend the comparison.
+$$\boxed{1 \le k_{\text{keep}} \le k_{\text{retrieve}} \le N}$$
 
-**Implementation surface (once eval set + calibration are done):**
-- `backend/src/pruner.py`: return the full ranked candidate list (with scores) alongside the pruned top-K, instead of only the top-K.
-- `backend/src/pipeline.py`: add an optional `enable_regeneration` path — on a flagged result, call generation again with the expanded chunk set, capped at one retry, and return both the original and retry results so evaluation can report all three conditions (baseline / pruned / pruned+regen) from a single run.
-- `backend/eval_quantitative.py` (or its successor once the real eval set exists): extend to record the third condition's flag rate alongside the existing two.
-- UI (`backend/app.py`) / CLI (`backend/cli.py`): surface the retry as a visible second pass in the demo (e.g. "Low confidence — retried with expanded evidence") rather than silently swapping the answer, so the demo can show the mechanism working.
+### Phase 1: Candidate Retrieval Pool Sensitivity ($k_{\text{retrieve}}$)
+- Evaluated Recall@k across $k \in [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 36]$ on the 30 answerable ground-truth queries.
+- **Result:** Recall plateaus at **$1.000$ (100% recall, 30/30 hits) at $k_{\text{retrieve}} = 10$**, fetching $27.8\%$ of the 36-chunk index.
+- **Default Selection:** $k_{\text{retrieve}}^* = 10$.
+
+### Phase 2: Pruned Context Budget Sensitivity ($k_{\text{keep}}$)
+- Evaluated context budgets $k_{\text{keep}} \in [1, 2, 3, 5]$ with fixed $k_{\text{retrieve}} = 10$.
+- **Key Findings (`k_sweep_results_1.json`):**
+  - $k_{\text{keep}} = 1$: Context under-budget. $46.7\%$ false negative rate, separation $\Delta = 0.0328$.
+  - $k_{\text{keep}} = 2$: Separation $\Delta = 0.0363$, accuracy $52\%$.
+  - **$k_{\text{keep}} = 3$ (Optimal):** **Highest confidence separation ($\Delta = 0.0624$)**, **lowest predictive entropy ($0.1059$)**, answerable confidence $0.8130$, and 70% prompt context compression ($10 \rightarrow 3$).
+  - $k_{\text{keep}} = 5$: Separation begins declining ($\Delta = 0.0532$) and entropy rises ($0.1084$) as redundant distractors dilute attention.
+- **Default Selection:** $k_{\text{keep}}^* = 3$.

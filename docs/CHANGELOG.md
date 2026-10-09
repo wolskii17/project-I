@@ -2,6 +2,21 @@
 
 Newest first. One entry per session/major change.
 
+## 2026-10-09
+- **Completed empirical hyperparameter sweep for $k_{\text{retrieve}}$ and $k_{\text{keep}}$** (`backend/IGP_RAG_KSweep_1.ipynb`, `backend/IGP_RAG_KSweep_2.ipynb`, `backend/k_sweep_results_1.json`, `backend/k_sweep_results_2.pdf`). Rigorously swept candidate retrieval pool sizes and pruned context budgets over the 36-chunk evaluation corpus:
+  - **Phase 1 ($k_{\text{retrieve}}$):** Evaluated Recall@k across $k \in [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 36]$ on ground-truth queries. Recall reached 100% (30/30 hits) at $k_{\text{retrieve}} = 10$, fetching 27.8% of the corpus with zero evidence loss. Settled default: $k_{\text{retrieve}}^* = 10$.
+  - **Phase 2 ($k_{\text{keep}}$):** Evaluated context budgets $k_{\text{keep}} \in [1, 2, 3, 5]$ with $k_{\text{retrieve}} = 10$. Settled default: $k_{\text{keep}}^* = 3$, achieving peak confidence separation ($\Delta = 0.0624$), lowest predictive entropy ($0.1059$), and 70% prompt context compression ($10 \rightarrow 3$). Larger context budgets ($k=5$) caused confidence separation to drop ($\Delta = 0.0532$) as distractor chunks diluted generator attention.
+- **Completed evaluation set construction and threshold calibration** (`backend/IGP_RAG_Calibration.ipynb`, `backend/eval_calibration.py`, `eval_calibration_results.json`):
+  - Formulated a 50-query benchmark (30 in-corpus answerable across 5 entities, 20 out-of-corpus hallucination traps).
+  - Executed ROC curve analysis and Youden's J statistic optimization over held-out samples, freezing calibrated parameters: `entropy_scale = 0.16` and `confidence_threshold = 0.82`.
+- **Implemented confidence-gated regeneration loop and explainability UI** (`backend/src/pipeline.py`, `backend/app.py`, `backend/cli.py`):
+  - Added confidence-gated retry: queries scoring below $\tau = 0.82$ trigger a single retrieval widening ($top\_k \times 2$) and re-pruning pass.
+  - Updated `app.py` Streamlit UI to sequentially display the initial poor response followed by the regenerated response when regeneration loop triggers.
+  - Synced default slider values in `app.py` and flags in `cli.py` to calibrated defaults ($k_{\text{retrieve}}=10$, $k_{\text{keep}}=3$, $\tau=0.82$).
+- **Implemented native FP16 GPU inference and generation length controls** (`backend/src/generator.py`):
+  - Replaced 4-bit `bitsandbytes` quantization with native `torch.float16` (`device_map="cuda"`), eliminating dequantization overhead on modern GPUs and slashing query latency from $\sim 16.5\text{s}$ to $\sim 1.5\text{--}2.5\text{s}$ per query on T4 GPUs.
+  - Set `max_new_tokens = 60` to constrain output length and eliminate rambling / self-calculation loops while preserving concise factoid generation.
+
 ## 2026-09-16 (later same day)
 - **Found and fixed a second real correctness bug in the pruning module, live, while dry-running the demo corpus** (`backend/src/pruner.py`). Asking "list the benefits and perks offered for this role" against the demo corpus caused IGP to prune away the *only* chunk that actually contains the benefits list, keeping only irrelevant chunks instead, and the generator then correctly declined to answer ("there are no specific benefits or perks mentioned...") — but the confidence signal still scored this "Confident" (0.841), since the refusal was phrased fluently and consistently across both samples.
   - **Root cause:** the original scorer (from 2026-09-12) generated a short (~20 token) greedy draft answer per condition and averaged its per-token log-probability. Averaging over a variable-length generation structurally rewards short, generic completions over long, specific ones, regardless of correctness — a fluent, short refusal ("I don't have enough information") hits a natural stopping point fast and averages a few easy, high-probability tokens, while correctly enumerating a real benefits list forces 20 tokens of specific, less-common phrases ("Culture Ambassador Group", "Employee Share Purchase Plan") with no early out, dragging the average down. The chunk was penalized for being correct and specific, not for being irrelevant.

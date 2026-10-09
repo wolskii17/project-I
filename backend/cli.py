@@ -77,14 +77,12 @@ def ask(
     keep_k: int = typer.Option(3, "--keep-k", "-m", help="Chunks to retain after IGP pruning"),
     no_prune: bool = typer.Option(False, "--no-prune", help="Run baseline without IGP pruning"),
     entropy_scale: float = typer.Option(
-        0.3, "--entropy-scale",
-        help="Normalization scale for token entropy inside the confidence formula (NOT a standalone flagging threshold). "
-             "0.3 is chosen to sit near Qwen2.5-1.5B's typically observed entropy range (~0.07-0.14) at temperature 0.3, "
-             "so this component actually varies with the answer instead of pinning near 1.0 for everything."
+        0.16, "--entropy-scale",
+        help="Normalization scale for token entropy inside the confidence formula. Calibrated to 0.16."
     ),
     confidence_threshold: float = typer.Option(
-        0.5, "--confidence-threshold", "-c",
-        help="Flag LOW CONFIDENCE when the combined score falls below this. Placeholder until a real calibration split picks a principled value -- see docs/ARCHITECTURE.md Section 3."
+        0.82, "--confidence-threshold", "-c",
+        help="Flag LOW CONFIDENCE when the combined score falls below this. Calibrated to 0.82 via ROC/Youden's J."
     )
 ):
     """

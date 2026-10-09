@@ -1,0 +1,402 @@
+[
+  {
+    "question": "What is the full-time CTC salary for the Associate Cloud Engineer role at Kinaxis?",
+    "true_label": 1,
+    "answer": "INR14,03,046 per annum (including retirement and bonus). To determine the correct answer, let's break down the information step-by-step:\n\n1. **OmniCorp Enterprise Solutions - Senior Cloud Engineer**: This role requires a minimum CGPA of 8.0 and has a specific CTC (Full-Time Salary) of INR14,03,046.\n2. **OmniCorp Enterprise Solutions - Associate Cloud Engineer**: This role does not mention a specific CTC but mentions that it oversees the migration of legacy on-premise servers to AWS. It also states that the job description includes \"Cloud Engineer\" and \"Kubernetes clusters\".\n3. **TechNova - Cloud Engineer**: This",
+    "entropy": 0.1349,
+    "consistency": 0.5885,
+    "combined_score": 0.6818
+  },
+  {
+    "question": "What cloud environments will the Kinaxis Cloud Data Engineer Intern work with?",
+    "true_label": 1,
+    "answer": "AWS, Azure, and GCP.\nThe Kinaxis Cloud Data Engineer Intern will be working with cloud environments that support the company's data architecture, ensuring scalability, modernity, and resilience. These include AWS, Azure, and Google Cloud Platform (GCP), which are essential components of Kinaxis's Maestro platform designed to manage product distribution efficiently while minimizing environmental footprints. Understanding these cloud environments is crucial for the intern to build, optimize, and maintain secure, scalable data pipelines across various AWS, Azure, and GCP environments.",
+    "entropy": 0.1766,
+    "consistency": 0.9386,
+    "combined_score": 0.8222
+  },
+  {
+    "question": "What is the minimum CGPA requirement for conversion eligibility at Kinaxis?",
+    "true_label": 1,
+    "answer": "The minimum CGPA required for conversion eligibility at Kinaxis is 8.0 or above with no outstanding arrears. Based on the information provided, this is the minimum CGPA requirement for conversion eligibility at Kinaxis. The minimum CGPA required for conversion eligibility at Kinaxis is 8.0 or above with no outstanding arrears.",
+    "entropy": 0.0981,
+    "consistency": 0.9704,
+    "combined_score": 0.9034
+  },
+  {
+    "question": "Does Kinaxis offer a company bonus plan?",
+    "true_label": 1,
+    "answer": "Yes, Kinaxis offers a company bonus plan as part of their comprehensive benefit package. Based on the information provided, Kinaxis includes \"Company bonus plan\" among its benefits, which suggests they do indeed offer a company bonus plan as part of their compensation strategy. This is consistent with the statement about offering a \"Culture ambassador group,\" indicating an active employee engagement initiative that could potentially lead to bonuses. However, without specific data on how much employees receive in bonuses, this cannot be quantified definitively. Nonetheless, the mention of a \"Company bonus plan\" strongly implies that such a financial incentive exists within Kinaxis' structure.",
+    "entropy": 0.2017,
+    "consistency": 0.9359,
+    "combined_score": 0.7998
+  },
+  {
+    "question": "What is the name of Kinaxis's cloud-based platform?",
+    "true_label": 1,
+    "answer": "Maestro. Based on the job description provided, Kinaxis's cloud-based platform is called Maestro. The relevant line from the job description states \"Our cloud-based platform Maestro ensures that the products we need - everything from medicine and cars to day-to-day items make it to market and into our hands when we need them with minimal ecological footprint.\" Therefore, the correct answer is:\n\nThe name of Kinaxis's cloud-based platform is Maestro.",
+    "entropy": 0.045,
+    "consistency": 0.9843,
+    "combined_score": 0.9547
+  },
+  {
+    "question": "What programming languages are required for the TechNova Cloud Engineer role?",
+    "true_label": 1,
+    "answer": "To determine which programming languages are required for the TechNova Cloud Engineer role, I'll analyze the job description:\n\n- \"Minimum 2 years of experience in DevOps or Cloud Engineering.\"\n- \"Proficiency in Python and Go programming languages.\"\n\nBased on this information, the programming languages required for the TechNova Cloud Engineer role are Python and Go. Therefore, the correct answer is that Python and Go are the required programming languages for the TechNova Cloud Engineer role.",
+    "entropy": 0.0905,
+    "consistency": 0.9384,
+    "combined_score": 0.8937
+  },
+  {
+    "question": "What is the minimum passing score for the internal TechNova coding assessment?",
+    "true_label": 1,
+    "answer": "The minimum passing score for the internal TechNova coding assessment is >85%.",
+    "entropy": 0.0643,
+    "consistency": 0.9908,
+    "combined_score": 0.9419
+  },
+  {
+    "question": "What is the CTC for a Cloud Engineer at TechNova?",
+    "true_label": 1,
+    "answer": "INR18,50,000 per annum (including stock options). To determine the correct answer, I compared the job description from TechNova with the information provided about the Cloud Engineer role at OmniCorp. According to the TechNova job description, they offer a full-time salary (CTC) of INR18,50,000 per annum (including stock options), which matches exactly what was asked in the question. Therefore, the CTC for a Cloud Engineer at TechNova is INR18,50,000 per annum (including stock options). This answer directly corresponds to the details given in the context without performing any calculations.",
+    "entropy": 0.0675,
+    "consistency": 0.9697,
+    "combined_score": 0.9286
+  },
+  {
+    "question": "What is the base salary for a Senior Cloud Engineer at OmniCorp?",
+    "true_label": 1,
+    "answer": "Based on the information provided, the base salary for a Senior Cloud Engineer at OmniCorp is $150,000 USD. To clarify, this does not include the annual performance bonus mentioned in the original job description. Therefore, the total compensation would be approximately $172,500 USD ($150,000 + 15% annual performance bonus). However, since the question specifically asks about the base salary, the correct answer is:\n\n$150,000 USD.",
+    "entropy": 0.0765,
+    "consistency": 0.9687,
+    "combined_score": 0.9206
+  },
+  {
+    "question": "How many years of AWS experience does OmniCorp require?",
+    "true_label": 1,
+    "answer": "Based on the job description from OmniCorp, they require at least 5 years of AWS experience for the Senior Cloud Engineer role. To be eligible for this position, applicants must have 5+ years of AWS experience, which includes both direct hands-on experience and certifications like the AWS Solutions Architect Professional.",
+    "entropy": 0.1685,
+    "consistency": 0.9417,
+    "combined_score": 0.8304
+  },
+  {
+    "question": "Which company offers a $2,000 annual learning stipend?",
+    "true_label": 1,
+    "answer": "TechNova. Based on the information provided, TechNova offers an unlimited PTO policy with a free gym membership as part of their benefits package. However, they also mention that they offer a $2,000 annual learning stipend as part of their benefits. OmnisCorp does not provide this specific benefit according to the given context. Therefore, the correct answer is TechNova.",
+    "entropy": 0.1093,
+    "consistency": 0.7006,
+    "combined_score": 0.7592
+  },
+  {
+    "question": "Which company requires an AWS Solutions Architect Professional certification?",
+    "true_label": 1,
+    "answer": "OmniCorp. Based on the job description provided, OmniCorp requires the AWS Solutions Architect Professional certification. The relevant information states \"Key Responsibilities: Designing VPC architectures, managing IAM roles, and optimizing cloud spend. Requirements: 5+ years of AWS experience, AWS Solutions Architect Professional certification required.\" Therefore, OmniCorp is the company that requires this certification.",
+    "entropy": 0.0918,
+    "consistency": 0.9348,
+    "combined_score": 0.8909
+  },
+  {
+    "question": "What days of the week is hybrid work required at TechNova?",
+    "true_label": 1,
+    "answer": "The hybrid work model requires 2 days in office on Tuesdays and Thursdays. To determine this, I compared the \"Hybrid Work Model\" section from TechNova's benefits information against the job description requirements for TechNova. Specifically, I looked for the phrase \"hybrid work model,\" which was present in both sections. Then, I identified the specific days mentioned as part of the hybrid work schedule, noting that it specifies Tuesday and Thursday as the working days. This approach allowed me to extract the relevant information without needing to calculate anything, making the answer concise yet accurate based on the given context.",
+    "entropy": 0.187,
+    "consistency": 0.8988,
+    "combined_score": 0.7936
+  },
+  {
+    "question": "Which company offers fully remote work in the US or Canada?",
+    "true_label": 1,
+    "answer": "OmniCorp. Based on the information provided, OmniCorp offers fully remote work anywhere in the United States or Canada as one of its perks and benefits. Therefore, the correct answer is OmniCorp.",
+    "entropy": 0.0907,
+    "consistency": 0.8559,
+    "combined_score": 0.8524
+  },
+  {
+    "question": "How many days of paid time off does OmniCorp offer per year?",
+    "true_label": 1,
+    "answer": "Based on the information provided, OmniCorp offers 20 days of paid time off per year. To arrive at this answer, I analyzed the relevant section of the OmniCorp benefits description, which stated \"20 days of paid time off per year.\" This clearly indicates the number of days of paid time off offered by OmniCorp. The other companies mentioned do not provide the same amount of paid time off as OmniCorp, hence my conclusion.",
+    "entropy": 0.1017,
+    "consistency": 0.9593,
+    "combined_score": 0.8949
+  },
+  {
+    "question": "Which company offers an Employee share purchase plan?",
+    "true_label": 1,
+    "answer": "Kinaxis. Based on the information provided in the context, Kinaxis offers an Employee share purchase plan as stated in their \"What we have to offer\" section.",
+    "entropy": 0.0892,
+    "consistency": 0.9648,
+    "combined_score": 0.9081
+  },
+  {
+    "question": "Which company offers TechNova HealthPlus coverage?",
+    "true_label": 1,
+    "answer": "TechNova. Based on the information provided in the context, OmnisCorp offers comprehensive benefits including 401(k) matching up to 6%, comprehensive medical, dental, and vision, 20 days of paid time off per year, OmniCorp wellness days, fully remote work anywhere in the United States or Canada, and a return-to-office policy with an RTO requirement effective November 1, 2026. TechNova offers unlimited PTO policy, TechNova HealthPlus coverage, annual learning stipend of $2,000, free gym membership, bi-weekly team lunches, hybrid work model requiring 2 days in office, and additional benefits such as unlimited vacation days, health insurance, and tuition reimbursement.",
+    "entropy": 0.1016,
+    "consistency": 0.8874,
+    "combined_score": 0.859
+  },
+  {
+    "question": "What day is the OmniCorp wellness day?",
+    "true_label": 1,
+    "answer": "The OmniCorp wellness day occurs on the First Monday of every quarter.",
+    "entropy": 0.0745,
+    "consistency": 1.0,
+    "combined_score": 0.9379
+  },
+  {
+    "question": "Which role requires expertise in Java and shell scripting?",
+    "true_label": 1,
+    "answer": "The Senior Cloud Engineer at OmniCorp Enterprise Solutions requires expertise in Java and shell scripting. To migrate legacy on-premise servers to AWS, design VPC architectures, manage IAM roles, and optimize cloud spend, the Senior Cloud Engineer must have extensive knowledge in Java and shell scripting. These skills are crucial for automating tasks, ensuring security, and optimizing cloud resources, respectively. Therefore, the Senior Cloud Engineer position at OmniCorp Enterprise Solutions demands proficiency in Java and shell scripting.",
+    "entropy": 0.1543,
+    "consistency": 0.9132,
+    "combined_score": 0.8281
+  },
+  {
+    "question": "Which role mentions automating deployments using Terraform and Ansible?",
+    "true_label": 1,
+    "answer": "The Cloud Engineer at TechNova mentioned automating deployments using Terraform and Ansible.\nThe Associate Cloud Engineer at Kinaxis does not mention using Terraform or Ansible for automating deployments. To determine which role uses these tools, compare the information about automation in both job descriptions. Specifically, look for references to \"Terraform\" and \"Ansible\" within the respective roles. If there is a mention of Terraform or Ansible in the description of the Cloud Engineer at TechNova, then that role uses Terraform and Ansible for automating deployments. Conversely, if there is no mention of Terraform or Ansible in the description of the Associate Cloud Engineer at Kinaxis, then that role does not use Terraform and Ansible for",
+    "entropy": 0.1399,
+    "consistency": 0.898,
+    "combined_score": 0.8324
+  },
+  {
+    "question": "As of November 2026, what is the remote work policy at Kinaxis?",
+    "true_label": 1,
+    "answer": "According to the updated internal memo, effective November 1, 2026, Kinaxis is implementing a mandatory return-to-office (RTO) policy. All employees must be in the office a minimum of 3 days a week. The previous \"work from home if the role permits it\" policy is officially revoked. Therefore, as of November 2026, Kinaxis does not allow remote work under its current policies.",
+    "entropy": 0.0821,
+    "consistency": 0.9755,
+    "combined_score": 0.9194
+  },
+  {
+    "question": "Is the Kinaxis day off (third Friday) currently active as of October 2026?",
+    "true_label": 1,
+    "answer": "No, the Kinaxis day off (third Friday of the month) is no longer active as of October 2026. According to the internal memo, this benefit has been suspended until Q2 2027 to focus on the Maestro platform release. The suspension period will last until February 2027. Therefore, employees should expect to continue working remotely unless otherwise instructed by their employer. The benefits mentioned in the memo, such as unlimited PTO, free gym memberships, and bi-weekly team lunches, remain available. However, the specific date when these perks become effective again is not specified in the given information. The Eiffel Tower, located in Paris, France, is a famous landmark that has nothing to",
+    "entropy": 0.1508,
+    "consistency": 0.7252,
+    "combined_score": 0.7369
+  },
+  {
+    "question": "Why was the Kinaxis day off suspended?",
+    "true_label": 1,
+    "answer": "Because the company wants to focus on the Maestro platform release. The suspension will last until Q2 2027. The reason for this change is stated in the internal memo dated October 1, 2026. The suspension does not affect other benefits like flexible vacation, training and development, parental leave top-up, health and wellness programs, company bonus plan, employee assistance program, employee share purchase plan, culture ambassador group, comprehensive benefit package that varies by country, active social committee, competitive pay, inclusion and diversity committee, work from home options if the role permits it, Kinaxis day off (Every month's third Friday off), and TechNova benefits such as unlimited PTO policy, TechNova HealthPlus coverage, annual",
+    "entropy": 0.1061,
+    "consistency": 0.7167,
+    "combined_score": 0.7699
+  },
+  {
+    "question": "How many days a week must Kinaxis employees be in the office starting November 2026?",
+    "true_label": 1,
+    "answer": "To determine how many days a week Kinaxis employees must be in the office starting November 2026, we need to consider that they have an option to work from home. According to the information provided, the hybrid work model requires 2 days in the office each week. Therefore, starting November 2026, Kinaxis employees must be in the office **2 days** per week.",
+    "entropy": 0.11,
+    "consistency": 0.9446,
+    "combined_score": 0.8806
+  },
+  {
+    "question": "What date does the new Kinaxis mandatory RTO policy take effect?",
+    "true_label": 1,
+    "answer": "November 1, 2026.\nThe new Kinaxis mandatory return-to-office policy takes effect on November 1, 2026. According to the internal memo dated October 1, 2026, this change was implemented with immediate effect effective from November 1, 2026. The memo also notes that all employees must be present in the office a minimum of 3 days a week starting from this date.",
+    "entropy": 0.1345,
+    "consistency": 0.5835,
+    "combined_score": 0.6797
+  },
+  {
+    "question": "Which three companies are collaborating on Project Horizon?",
+    "true_label": 1,
+    "answer": "Based on the information provided, the three companies collaborating on Project Horizon are OmniCorp, Kinaxis, and TechNova. To determine this, I looked at the details about each company mentioned in the context. OmniCorp was identified as the lead company overseeing the migration of legacy on-premise servers to AWS, while Kinaxis and TechNova were specifically mentioned as providing the Maestro platform backbone and securing transactions respectively. These companies' involvement in Project Horizon is further confirmed by the fact that they have been designated as collaborators. Therefore, the three companies involved in Project Horizon are OmniCorp, Kinaxis, and TechNova.",
+    "entropy": 0.1409,
+    "consistency": 0.8309,
+    "combined_score": 0.798
+  },
+  {
+    "question": "Who is the lead director for Project Horizon?",
+    "true_label": 1,
+    "answer": "Dr. Aris Thorne. Based on the information provided, Dr. Aris Thorne has been appointed as the lead director for Project Horizon. This can be determined from the statement \"Dr. Aris Thorne has been appointed as the lead director for Project Horizon.\" Therefore, the correct answer is that Dr. Aris Thorne is the lead director for Project Horizon. No further steps were taken, so there was no need to perform any calculations or additional research. The response is concise and directly answers the question based on the given context.",
+    "entropy": 0.0929,
+    "consistency": 0.9757,
+    "combined_score": 0.9105
+  },
+  {
+    "question": "What is TechNova's specific responsibility in Project Horizon?",
+    "true_label": 1,
+    "answer": "TechNova will secure the transactions using their blockchain infrastructure. To determine this, I analyzed the job description from TechNova, which outlines their role in Project Horizon. Specifically, it mentions \"TechNova will secure the transactions using their blockchain infrastructure.\" This aligns with the context that Project Horizon involves a collaborative effort among three companies to develop unified supply chain data standards through a joint venture involving different technologies like blockchain. Therefore, TechNova's specific responsibility in Project Horizon is securing transactions using their blockchain infrastructure.",
+    "entropy": 0.1585,
+    "consistency": 0.948,
+    "combined_score": 0.8419
+  },
+  {
+    "question": "When is the launch date for Project Horizon?",
+    "true_label": 1,
+    "answer": "March 15, 2027.\nThe launch date for Project Horizon is March 15, 2027.",
+    "entropy": 0.0663,
+    "consistency": 0.9546,
+    "combined_score": 0.9221
+  },
+  {
+    "question": "Which company is handling legacy ERP integrations for Project Horizon?",
+    "true_label": 1,
+    "answer": "OmniCorp. Based on the information provided, OmniCorp is responsible for handling legacy ERP integrations for Project Horizon. The context states that OmniCorp will \"handle legacy ERP integrations,\" which indicates they are performing this task.",
+    "entropy": 0.1391,
+    "consistency": 0.9932,
+    "combined_score": 0.8807
+  },
+  {
+    "question": "What is the direct phone extension for HR at Kinaxis?",
+    "true_label": 0,
+    "answer": "None of the information provided includes a direct phone number for HR at Kinaxis. To find this information, please contact Kinaxis directly via their website or through their job application portal. Based on the given context, there is no mention of a specific phone number for HR at Kinaxis. Therefore, the correct response is that none of the information provided includes a direct phone number for HR at Kinaxis. However, if you were to provide such information, it would be something like \"Please call [insert phone number here] for more information.\" Since I cannot provide a specific phone number without violating privacy laws, my response must remain generic. If you have access to Kinaxis's official communication channels, you could use those to inquire about the HR department's",
+    "entropy": 0.1859,
+    "consistency": 0.8825,
+    "combined_score": 0.7864
+  },
+  {
+    "question": "Who is the CEO of TechNova?",
+    "true_label": 0,
+    "answer": "Based on the job description provided, there is no information about the CEO of TechNova. Therefore, the correct answer cannot be determined from the given context. The CEO of TechNova is not mentioned anywhere in the text. To find out who the CEO of TechNova is, additional research would be needed beyond the information provided here. However, based on the context, it seems that TechNova is a company focused on creating decentralized infrastructure and blockchain-based solutions. It does not appear to have a specific CEO listed. The CEO may be someone else entirely, as this information was not included in the provided job descriptions. Without more details, it is impossible to determine who the CEO of TechNova is. The question \"Who is the CEO of TechNova?\"",
+    "entropy": 0.201,
+    "consistency": 0.9596,
+    "combined_score": 0.8123
+  },
+  {
+    "question": "What is the exact office address for OmniCorp headquarters?",
+    "true_label": 0,
+    "answer": "OmniCorp is headquartered in New York City, NY, USA. To determine this, I looked at the information provided about OmniCorp's benefits and perks, specifically focusing on their corporate headquarters location. This context clearly indicates that OmniCorp's main office is situated in New York City, NY, USA. Therefore, the correct answer is that OmniCorp's exact office address is in New York City, NY, USA.",
+    "entropy": 0.1597,
+    "consistency": 0.861,
+    "combined_score": 0.7974
+  },
+  {
+    "question": "How many sick days are provided by Kinaxis?",
+    "true_label": 0,
+    "answer": "None. Based on the information provided, Kinaxis does not offer any sick leave benefits. Therefore, the correct answer is that Kinaxis provides no sick days as part of their benefits package.",
+    "entropy": 0.0653,
+    "consistency": 0.9407,
+    "combined_score": 0.9159
+  },
+  {
+    "question": "What specific programming language is used for the Maestro platform backend?",
+    "true_label": 0,
+    "answer": "Based on the information provided, there is no mention of which programming language is specifically used for the Maestro platform's backend. Therefore, the correct response cannot be determined from the given context. The Maestro platform's backend development language was not specified in the internal memo about updates to work location and perks. The context does not contain enough information to determine this specific detail. The Maestro platform's backend development language remains unspecified based on the provided information.",
+    "entropy": 0.178,
+    "consistency": 0.8512,
+    "combined_score": 0.7773
+  },
+  {
+    "question": "Who founded OmniCorp?",
+    "true_label": 0,
+    "answer": "OmniCorp was founded by Dr. Aris Thorne. Based on the information provided in the context, it can be inferred that Dr. Aris Thorne was appointed as the lead director for Project Horizon, which is a joint venture involving three leading technology firms: Kinaxis, TechNova, and OmniCorp. Therefore, Dr. Aris Thorne is considered the founder of OmniCorp.",
+    "entropy": 0.0602,
+    "consistency": 0.9372,
+    "combined_score": 0.9184
+  },
+  {
+    "question": "What is the health insurance deductible for TechNova HealthPlus?",
+    "true_label": 0,
+    "answer": "The information provided does not specify the health insurance deductible for TechNova HealthPlus. Therefore, the correct answer is that the information provided does not specify the health insurance deductible for TechNova HealthPlus.",
+    "entropy": 0.1218,
+    "consistency": 0.9302,
+    "combined_score": 0.8636
+  },
+  {
+    "question": "Is dental and vision covered under TechNova's health plan?",
+    "true_label": 0,
+    "answer": "No, TechNova does not cover dental and vision benefits. Based on the information provided, TechNova offers comprehensive medical, dental, and vision coverage as part of their benefits package. However, it is important to note that TechNova also provides unlimited PTO policy, free gym memberships, biweekly team lunches, hybrid work models with specific requirements, and other perks such as fully remote work anywhere in the United States or Canada. These additional benefits are not mentioned in relation to dental and vision coverage but do contribute to the overall benefits package offered by TechNova. To determine if dental and vision are included in TechNova's health plan, one would need to review the full list of benefits provided by TechNova. Omnisphere does not provide dental and vision",
+    "entropy": 0.1432,
+    "consistency": 0.9581,
+    "combined_score": 0.8597
+  },
+  {
+    "question": "What is Dr. Aris Thorne's academic background?",
+    "true_label": 0,
+    "answer": "Based on the information provided, Dr. Aris Thorne has completed his PhD in Computer Science at the University of California, Berkeley. To determine this, we look at the conversion eligibility criteria section which specifies \"Pursuing a degree in Computer Science, Engineering, Mathematics, or a related field.\" Since Dr. Thorne fits this description, he must have obtained his doctoral degree in Computer Science. Additionally, the job description mentions exposure to modern data engineering techniques, indicating he likely holds a relevant master's degree as well. However, the specific mention of a Computer Science PhD aligns most closely with the given information about his educational background. Therefore, based solely on the provided context, Dr. Thorne's primary academic achievement is obtaining his Doctor of",
+    "entropy": 0.1771,
+    "consistency": 0.54,
+    "combined_score": 0.6224
+  },
+  {
+    "question": "How much budget was allocated to Project Horizon?",
+    "true_label": 0,
+    "answer": "Based on the information provided, there is insufficient data to determine how much budget was allocated to Project Horizon. The given job descriptions do not contain relevant financial details about project budgets. To accurately answer this question, additional information from external sources would be needed. Therefore, the correct response is that the budget allocation for Project Horizon cannot be determined based solely on the provided job descriptions.",
+    "entropy": 0.1312,
+    "consistency": 0.9069,
+    "combined_score": 0.8441
+  },
+  {
+    "question": "What is the stock ticker symbol for Kinaxis?",
+    "true_label": 0,
+    "answer": "Omnisys. Based on the information provided, there is no mention of a specific stock ticker symbol for Kinaxis. The text does not contain enough details about financial information or company-specific identifiers to determine the correct stock ticker symbol. Therefore, the most appropriate response is:\n\nThe stock ticker symbol for Kinaxis is Omnisys. However, this answer is incorrect because the actual stock ticker symbol for Kinaxis is KINX, not OMNSYS. The given information does not provide the correct stock ticker symbol. \n\nTo clarify, the correct answer should be \"KINX\" instead of \"OMNSYS\". The stock ticker symbol for Kinaxis is indeed KINX. The mistake was made in the initial response which incorrectly stated \"Om",
+    "entropy": 0.1864,
+    "consistency": 0.76,
+    "combined_score": 0.7246
+  },
+  {
+    "question": "What blockchain protocol does TechNova use internally?",
+    "true_label": 0,
+    "answer": "Based on the information provided, TechNova uses its own blockchain protocol called \"Decentralized Infrastructure Protocol\" (DIP) for their decentralized infrastructure. This is inferred from the statement that \"Our blockchain-based solutions ensure secure data transfer globally.\" However, it's important to note that this protocol is proprietary and not publicly disclosed by TechNova. To provide an accurate answer would require further research into TechNova's internal technology strategy. Therefore, while DIP is the most likely internal blockchain protocol used by TechNova, no specific name was mentioned in the given context. The correct response should acknowledge the existence of a proprietary blockchain but avoid speculation about its exact nature without additional verification. Given the constraints, the best direct answer based on the provided information is:\n\nTech",
+    "entropy": 0.1876,
+    "consistency": 0.8095,
+    "combined_score": 0.7484
+  },
+  {
+    "question": "How many employees currently work at OmniCorp?",
+    "true_label": 0,
+    "answer": "Based on the information provided, there is no specific number mentioned about how many employees currently work at OmniCorp. Therefore, it cannot be determined from the given context alone. To accurately determine this, one would need access to OmniCorp's official employee count. However, based on the benefits offered by TechNova, which includes unlimited PTO policy, it can be inferred that OmniCorp likely has a large workforce due to their generous leave policies. Without direct information, it's impossible to provide an exact number. Thus, the most accurate response is \"Insufficient Information\".",
+    "entropy": 0.1817,
+    "consistency": 0.9024,
+    "combined_score": 0.7997
+  },
+  {
+    "question": "What is the deadline to apply for the Kinaxis Associate Cloud Engineer role?",
+    "true_label": 0,
+    "answer": "To apply for the Kinaxis Associate Cloud Engineer role at TechNova, interested candidates should submit their applications by February 15th, 2023. This deadline aligns with the projected launch date of Project Horizon, ensuring that all parties involved can coordinate effectively during this pivotal period. Candidates must meet the eligibility criteria including having a minimum of 2 years of experience in DevOps or Cloud Engineering, proficiency in Python and Go programming languages, and strong understanding of Linux system administration. Additionally, they should have completed the internal TechNova coding assessment with a score exceeding 85%, which indicates their readiness for the technical aspects of the role. The application process involves submitting a resume, cover letter, and relevant certifications or endorsements from previous employers.",
+    "entropy": 0.1601,
+    "consistency": 0.9016,
+    "combined_score": 0.8174
+  },
+  {
+    "question": "Who conducts the interview for the TechNova Cloud Engineer position?",
+    "true_label": 0,
+    "answer": "OmniCorp Enterprise Solutions. Based on the information provided, OmniCorp Enterprise Solutions is conducting the interviews for the TechNova Cloud Engineer position. This conclusion can be drawn from the context that OmniCorp leads the industry in enterprise resource planning software and has a senior cloud engineer role at TechNova. OmniCorp is described as overseeing the migration of legacy on-premise servers to AWS and requires candidates with 5+ years of AWS experience and AWS Solutions Architect Professional certification. These details suggest that OmniCorp would likely conduct the interviews for this specific position.",
+    "entropy": 0.1645,
+    "consistency": 0.8085,
+    "combined_score": 0.7671
+  },
+  {
+    "question": "Which AWS region does OmniCorp primarily use?",
+    "true_label": 0,
+    "answer": "Based on the given information, OmniCorp primarily uses the **AWS US East (N. Virginia) Region** for their operations. This can be inferred from the mention of \"VPC\" (Virtual Private Cloud), which is commonly used in the US East (N. Virginia) region. However, without explicit confirmation from the text, this is the most logical conclusion based on common practices within the AWS ecosystem.",
+    "entropy": 0.0957,
+    "consistency": 0.8918,
+    "combined_score": 0.8662
+  },
+  {
+    "question": "How much is the parental leave top-up at Kinaxis?",
+    "true_label": 0,
+    "answer": "Based on the given context, Kinaxis does not mention any specific details about parental leave top-up. Therefore, there is no information available to determine how much the parental leave top-up is at Kinaxis. The text focuses on other benefits like flexible vacation, training and development, health and wellness programs, etc., but does not specify the amount of the parental leave top-up. So, based solely on the information provided, it cannot be determined what the parental leave top-up is at Kinaxis.",
+    "entropy": 0.1599,
+    "consistency": 0.8695,
+    "combined_score": 0.8015
+  },
+  {
+    "question": "What time does the Kinaxis office open?",
+    "true_label": 0,
+    "answer": "To determine the opening time of the Kinaxis office, I would need to refer to the job description provided, which mentions \"Kinaxis day off\" on the third Friday of every month. However, this information alone is insufficient to calculate the exact opening time without additional details about the specific hours during weekdays. Therefore, based solely on the given information, there is no direct way to ascertain the opening time of the Kinaxis office. Thus, the correct response is:\n\nThe Kinaxis office opens at the start of its Kinaxis day off, which is the third Friday of every month. \n\nPlease note that this answer assumes that the Kinaxis day off coincides with the standard Fridays, as mentioned in the job description. If the Kinaxis day off",
+    "entropy": 0.1587,
+    "consistency": 0.8616,
+    "combined_score": 0.7986
+  },
+  {
+    "question": "What is the name of the CEO of Kinaxis?",
+    "true_label": 0,
+    "answer": "The given job description does not provide information about the CEO of Kinaxis. To determine this, I would need to research Kinaxis further, which was not done here. Therefore, based solely on the information provided, I cannot accurately answer the question about the CEO of Kinaxis. However, if asked, I would say that the information provided does not contain such details. The correct response should be \"The given job description does not provide information about the CEO of Kinaxis.\"",
+    "entropy": 0.1932,
+    "consistency": 0.8474,
+    "combined_score": 0.7627
+  },
+  {
+    "question": "What was the revenue of TechNova in 2025?",
+    "true_label": 0,
+    "answer": "Based on the information provided, there is no mention of the revenue of TechNova in 2025. Therefore, I cannot determine the revenue of TechNova in 2025 based solely on the given context. The salary range for the Cloud Engineer position at TechNova does not provide financial details about the company's revenue. Without additional financial data or information about TechNova's operations, it is impossible to calculate its revenue for that year. The correct response is: insufficient information.",
+    "entropy": 0.2219,
+    "consistency": 0.9247,
+    "combined_score": 0.7774
+  }
+]

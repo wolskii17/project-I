@@ -62,14 +62,17 @@ class Pipeline:
         top_k: int = 10,
         keep_k: int = 3,
         use_pruning: bool = True,
-        entropy_scale: float = 0.3,
-        confidence_threshold: float = 0.5
+        entropy_scale: float = 0.16,
+        confidence_threshold: float = 0.82,
+        use_regen: bool = False,
+        regen_top_k_multiplier: int = 2
     ) -> dict:
         """
         Executes the full RAG pipeline for a given query:
         - If use_pruning=True (Treatment): Retrieves top_k, applies IGP scoring to select top keep_k.
         - If use_pruning=False (Baseline): Retrieves top_k and passes all of it to the generator
           unfiltered (naive RAG) -- keep_k has no effect in this mode.
+        - If use_regen=True: If confidence falls below threshold, retries once with widened top_k.
         """
         if self.index is None or not self.chunks:
             raise RuntimeError(
@@ -90,13 +93,25 @@ class Pipeline:
                 "pruned": [],
                 "scores": [],
                 "answer": "No relevant documents found in index.",
+                "sample2": "No relevant documents found in index.",
                 "entropy": 0.0,
                 "consistency": 1.0,
                 "combined_score": 0.0,
                 "hallucination_risk": 1.0,
                 "flag": "Not Confident — no evidence",
                 "is_low_confidence": True,
-                "confidence_threshold": confidence_threshold
+                "confidence_threshold": confidence_threshold,
+                "use_pruning": use_pruning,
+                "regen_fired": False,
+                "regen_attempted": False,
+                "initial_answer": "No relevant documents found in index.",
+                "initial_score": 0.0,
+                "initial_flag": "Not Confident — no evidence",
+                "regenerated_answer": None,
+                "regenerated_score": None,
+                "regenerated_flag": None,
+                "regen_original_score": 0.0,
+                "regen_original_flag": "Not Confident — no evidence"
             }
 
         # 2. Evidence Pruning (Stage 4)
@@ -133,19 +148,68 @@ class Pipeline:
             confidence_threshold=confidence_threshold
         )
 
+        # --- Confidence-gated regeneration (one retry only) ---
+        # Only fires when: (a) use_regen is True, (b) the answer is below threshold.
+        # On retry: widens the evidence pool by bumping top_k, re-prunes, re-generates.
+        # The better-scoring result (original vs. retry) is returned.
+        regen_result = None
+        if use_regen and gen_result["is_low_confidence"]:
+            wider_k = top_k * regen_top_k_multiplier
+            retry_retrieved, retry_sim_scores = retrieve(
+                question, self.index, self.chunks, top_k=wider_k
+            )
+            if retry_retrieved:
+                if use_pruning:
+                    retry_pruned, retry_scored = prune_chunks(
+                        chunks=retry_retrieved,
+                        question=question,
+                        model=model,
+                        tokenizer=tokenizer,
+                        keep_top_k=keep_k,
+                        max_eval_chunks=len(retry_retrieved)
+                    )
+                else:
+                    retry_pruned = retry_retrieved
+
+                regen_result = generate_with_confidence(
+                    question=question,
+                    context_chunks=retry_pruned,
+                    model=model,
+                    tokenizer=tokenizer,
+                    entropy_scale=entropy_scale,
+                    confidence_threshold=confidence_threshold
+                )
+
+        # Pick the better-scoring result (original beats retry if scores are equal)
+        final_result = gen_result
+        regen_fired = False
+        if regen_result is not None and regen_result["combined_score"] > gen_result["combined_score"]:
+            final_result = regen_result
+            regen_fired = True
+
         return {
             "question": question,
             "retrieved": retrieved_chunks,
             "pruned": pruned_chunks,
             "scores": chunk_scores,
-            "answer": gen_result["answer"],
-            "sample2": gen_result["sample2"],
-            "entropy": gen_result["entropy"],
-            "consistency": gen_result["consistency"],
-            "combined_score": gen_result["combined_score"],
-            "hallucination_risk": gen_result["hallucination_risk"],
-            "flag": gen_result["flag"],
-            "is_low_confidence": gen_result["is_low_confidence"],
+            "answer": final_result["answer"],
+            "sample2": final_result["sample2"],
+            "entropy": final_result["entropy"],
+            "consistency": final_result["consistency"],
+            "combined_score": final_result["combined_score"],
+            "hallucination_risk": final_result["hallucination_risk"],
+            "flag": final_result["flag"],
+            "is_low_confidence": final_result["is_low_confidence"],
             "confidence_threshold": confidence_threshold,
-            "use_pruning": use_pruning
+            "use_pruning": use_pruning,
+            "regen_fired": regen_fired,
+            "regen_attempted": regen_result is not None,
+            "initial_answer": gen_result["answer"],
+            "initial_score": gen_result["combined_score"],
+            "initial_flag": gen_result["flag"],
+            "regenerated_answer": regen_result["answer"] if regen_result is not None else None,
+            "regenerated_score": regen_result["combined_score"] if regen_result is not None else None,
+            "regenerated_flag": regen_result["flag"] if regen_result is not None else None,
+            "regen_original_score": gen_result["combined_score"],
+            "regen_original_flag": gen_result["flag"],
         }
