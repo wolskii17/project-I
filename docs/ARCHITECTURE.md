@@ -84,8 +84,8 @@ Full frozen list lives in `requirements.txt` at the repo root (generated via `uv
 | Category | Choice |
 |---|---|
 | Language | Python 3.11 |
-| Local LLM | Qwen2.5-1.5B-Instruct (default) or Llama-3.2-1B-Instruct, 4-bit quantized |
-| Quantization | `bitsandbytes` |
+| Local LLM | Qwen2.5-1.5B-Instruct (default) or Llama-3.2-1B-Instruct, native fp16 on GPU |
+| Precision | native `torch.float16` (switched 2026-10-11 from 4-bit `bitsandbytes` quantization — see §7) |
 | Embeddings | `sentence-transformers` (`all-MiniLM-L6-v2`) |
 | Vector index | FAISS (`faiss-cpu`) |
 | Chunking | `langchain-text-splitters` |
@@ -93,7 +93,7 @@ Full frozen list lives in `requirements.txt` at the repo root (generated via `uv
 | Demo UI | Streamlit |
 | Overflow compute | Google Colab free T4 (only if a specific step won't fit in local 4GB VRAM) |
 
-**Model choice rationale:** Qwen2.5-1.5B-Instruct is the default over Llama-3.2-1B-Instruct — generally the stronger instruction-follower at this size, with good `transformers`/`bitsandbytes` support. Revisit only if a specific compatibility issue arises.
+**Model choice rationale:** Qwen2.5-1.5B-Instruct is the default over Llama-3.2-1B-Instruct — generally the stronger instruction-follower at this size, with good `transformers` support. Revisit only if a specific compatibility issue arises.
 
 ## 6. Repo layout
 As of 2026-09-12, this repo is the merged result of the original docs-only planning repo and the second teammate's independently-developed `backend/`/`frontend/` implementation (GitHub: `Kailash-Murali/project-I`, merged in via `git merge --allow-unrelated-histories`). See `docs/CHANGELOG.md` 2026-09-12 entry for the merge details and what was found/fixed.
@@ -143,14 +143,15 @@ presentation/                 generated deliverables for Review 2 — NOT source
 All five pipeline stages, calibration procedures, and secondary experiments exist and run end-to-end via `backend/cli.py`, `backend/app.py` (Streamlit), and dedicated Colab/Kaggle evaluation notebooks.
 
 - **Chunking, embedding/indexing, retrieval** — match this document exactly; verified correct (`all-MiniLM-L6-v2` dense embeddings, FAISS `IndexFlatIP`).
-- **Evidence pruning (`backend/src/pruner.py`)** — Information Gain Pruning (IGP) implemented via single-forward-pass next-token Shannon entropy delta against uncontextualized baseline (`conf_chunk - conf_none`), removing sequence-length bias while scoring generator decisiveness.
+- **Evidence pruning (`backend/src/pruner.py`)** — Information Gain Pruning (IGP) implemented via single-forward-pass next-token Shannon entropy delta against uncontextualized baseline (`conf_chunk - conf_none`), removing sequence-length bias while scoring generator decisiveness. **Real bug found and fixed 2026-10-11**: after the fp16 generator switch below, this scorer's softmax/log computation (done in fp16) started returning `nan` for every chunk — `1e-12` underflows to exactly 0 in fp16, so `log(0 + 1e-12)` still hit `log(0) = -inf`, and `0 * -inf = nan` poisoned the entropy sum. Since scoring is nan, sorting by it left chunks in retrieval order — IGP was silently not pruning anything. Fixed by computing softmax/log in float32. Re-validated on the real RTX 3050 Ti: real, differentiated scores, sane KEPT/PRUNED splits.
 - **Confidence signal & Threshold Calibration (`backend/src/generator.py`, `backend/eval_calibration.py`)** — calibrated via ROC curve analysis and Youden's J statistic over a 50-question evaluation dataset (30 in-corpus answerable, 20 out-of-corpus hallucination traps):
   - `CALIBRATED_ENTROPY_SCALE = 0.16`
   - `CALIBRATED_THRESHOLD = 0.82`
   - Yields optimal Youden's J separation between grounded answers and hallucinated outputs.
-- **Confidence-Gated Regeneration Loop (`backend/src/pipeline.py`, `backend/app.py`)** — **fully implemented** (see §8). Automatically triggers on low-confidence answers (`combined_score < 0.82`) when enabled, widening the retrieval candidate pool ($top\_k \times 2$) to re-prune and re-generate once. UI sequentially displays the initial poor response followed by the regenerated response.
+- **Confidence-Gated Regeneration Loop (`backend/src/pipeline.py`, `backend/app.py`)** — **fully implemented** (see §8). Automatically triggers on low-confidence answers (`combined_score < 0.82`) when enabled, expanding the context with the next-ranked chunks IGP already scored but pruned out (no new retrieval or scoring pass — reworked 2026-10-11 from an earlier version that re-retrieved and re-scored a wider pool, to match this section's original design). UI and CLI (`--regen`) both display the initial poor response alongside the retry outcome.
 - **Empirical Hyperparameter Tuning (`backend/eval_k_sweep.py`, `backend/IGP_RAG_KSweep_1.ipynb`, `k_sweep_results_1.json`)** — **fully implemented and verified** (see §9). Settled defaults: $k_{\text{retrieve}} = 10$ (100% ground-truth retrieval recall) and $k_{\text{keep}} = 3$ (maximum confidence separation $\Delta = 0.0624$, lowest predictive entropy $0.1059$).
-- **Deployment & Speed Optimizations** — GPU generation switched from 4-bit `bitsandbytes` to native `torch.float16` (`device_map="cuda"`), reducing inference latency from $\sim 16.5\text{s}$ to $\sim 1.5\text{--}2.5\text{s}$ per query on T4 GPUs, with `max_new_tokens = 60` to prevent unprompted reasoning loops.
+- **Deployment & Speed Optimizations** — GPU generation switched from 4-bit `bitsandbytes` to native `torch.float16` (`device_map="cuda"`), confirmed working on the real RTX 3050 Ti (peak VRAM ~3800MB/4096MB on a small corpus — tight, worth re-checking on a larger one). `max_new_tokens` was briefly lowered to 60 as part of this change but **restored to 150** on 2026-10-11 after it was found to cut answers off mid-word on enumeration-style questions (e.g. "list the benefits"); `no_repeat_ngram_size=3` was also added the same day after restoring the token budget surfaced a different issue — the model restating an already-complete answer verbatim before running out of tokens again.
+- **Known, unresolved generation-quality issue (not yet fixed):** the generator prompts Qwen2.5-Instruct with a plain string, not its ChatML chat template, so the model doesn't reliably recognize "the answer is done, stop" the way it was fine-tuned to — observed rambling past a complete answer (paraphrased restatement, and once a fabricated "visit our website" sign-off not grounded in any retrieved chunk) is a symptom of this, not of `max_new_tokens` or `no_repeat_ngram_size`. The real fix is `tokenizer.apply_chat_template()` in `generator.py` (and arguably `pruner.py`'s next-token-confidence prompts). Deferred because it would likely shift the model's actual entropy/consistency behavior enough to require re-running the threshold calibration above — tracked as a follow-up, to be attempted on a separate branch so the calibrated `main` stays reachable if it doesn't pan out.
 
 ## 8. Confidence-Gated Regeneration Loop (Implemented)
 As scoped in `docs/PROJECT_SPEC.md` §11, the regeneration loop operates as a confidence-gated fallback mechanism. Revised 2026-10-11 to match this section's original design exactly — an earlier merged version widened retrieval and re-ran IGP scoring from scratch on retry; fixed to reuse the ranking already computed during the original pruning pass instead (see `docs/CHANGELOG.md` 2026-10-11 for why).

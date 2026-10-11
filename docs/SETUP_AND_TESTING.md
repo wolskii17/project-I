@@ -80,11 +80,15 @@ python cli.py ask "What is Information Gain Pruning?" --no-prune
 # Tune retrieval/pruning
 python cli.py ask "What is semantic entropy?" --top-k 8 --keep-k 2
 
-# Tune confidence-flag knobs directly (see docs/ARCHITECTURE.md §3 — both are placeholders, not calibrated)
-python cli.py ask "..." --entropy-scale 0.3 --confidence-threshold 0.5
+# Tune confidence-flag knobs directly (defaults are the frozen calibrated values, see docs/ARCHITECTURE.md §3)
+python cli.py ask "..." --entropy-scale 0.16 --confidence-threshold 0.82
+
+# Confidence-gated regeneration: retries once with IGP's next-ranked chunks if flagged
+# Not Confident. Requires IGP pruning to be on (ignored with --no-prune).
+python cli.py ask "..." --regen
 ```
 
-CLI output: an evidence table (KEPT/PRUNED per chunk with IGP score), the generated answer, and a confidence panel (entropy, consistency, combined score vs. threshold, flag).
+CLI output: an evidence table (KEPT/PRUNED per chunk with IGP score), the generated answer, a confidence panel (entropy, consistency, combined score vs. threshold, flag), and — when `--regen` is passed — a fourth panel reporting whether a retry was attempted and whether it was accepted.
 
 ## 4a. Running the real Review 3 demo corpus live
 
@@ -114,12 +118,13 @@ The 6 questions (exactly as used for the recorded results in `eval_results.md`):
 
 ## 5. Testing status — read this before assuming there's a test suite
 
-**There is no automated test suite yet** (`backend/` has no `pytest`/`unittest` files as of 2026-09-13). What "testing" currently means for this project:
+**There is still no automated `pytest`/`unittest` suite.** What "testing" currently means for this project:
 
 - **Manual smoke testing via the CLI or Streamlit UI**, per the commands in §4 — the normal way to check a change didn't break the pipeline end-to-end.
 - **No regression protection**: after editing `backend/src/*.py`, re-run at least one `ask` through both `--no-prune` and default (pruned) modes and eyeball the evidence table + confidence panel for sanity (scores in reasonable ranges, no crashes, KEPT/PRUNED assignment looks defensible for the question asked).
-- **The confidence signal's core claim — that it flags actually-wrong answers — is still empirically unverified.** All manual test questions so far have been answered correctly or abstained appropriately; no test has yet produced a genuine wrong-but-confident answer to confirm the flag fires. This isn't a testing gap you can close with more manual prompting — it needs the real evaluation set (`docs/PROJECT_SPEC.md` §5) with known-wrong-answer cases, plus real threshold calibration (`docs/ARCHITECTURE.md` §3). Until that exists, don't cite the confidence signal's flag rate as validated in any writeup.
-- **`entropy_scale` (default `0.3`) and `confidence_threshold` (default `0.5`) are both placeholders**, not calibrated values — see the CLI help text and `docs/ARCHITECTURE.md` §3. Don't read anything into their specific values beyond "chosen to be in a sane range given Qwen2.5-1.5B's observed entropy."
+- **Real evaluation set + threshold calibration — done (2026-10-09/11).** A 50-query benchmark (30 in-corpus answerable across 5 entities, 20 out-of-corpus hallucination traps) plus ROC/Youden's J calibration now backs `entropy_scale=0.16` and `confidence_threshold=0.82` (`backend/eval_calibration.py`, `backend/IGP_RAG_Calibration.ipynb`). These are no longer placeholders — they're the frozen, calibrated defaults, and both `cli.py` and `app.py` default to them.
+- **Confidence-gated regeneration — implemented and validated on hardware (2026-10-11).** `--regen` (CLI) / the regeneration toggle (Streamlit) retries once, expanding the context with the next-ranked chunks IGP already scored but pruned out (no new retrieval or scoring pass). Only fires when IGP pruning is on and the answer is flagged Not Confident.
+- **Known, pre-existing generation-quality limitation (not yet fixed): the generator is prompted with a raw string, not Qwen2.5-Instruct's chat template.** This is why it sometimes keeps elaborating past a natural answer (e.g. restating an enumerated list, or appending a plausible-looking but fabricated "visit our website" style sign-off) instead of cleanly stopping — the model's learned "stop here" behavior (`<|im_end|>`) is tied to the ChatML format it was fine-tuned on, and a plain `"Question: ...\nAnswer:"` string doesn't reliably trigger it. `max_new_tokens` and `no_repeat_ngram_size` are partial mitigations, not the real fix (`tokenizer.apply_chat_template()`). Not yet attempted — see `docs/CHANGELOG.md` 2026-10-11 for why it's riskier than it sounds (could shift the just-calibrated entropy/confidence numbers above, requiring re-calibration).
 
 If/when a real `pytest` suite or an evaluation harness gets built, this section is where the run command goes — replace this paragraph rather than appending around it once that exists.
 
@@ -128,4 +133,4 @@ If/when a real `pytest` suite or an evaluation harness gets built, this section 
 - **Wrong shell**: PowerShell/native Windows will not reliably run this app — see §1. If you see `0xC0000005` or a Python crash with no traceback on import, you're probably not in WSL2.
 - **Venv under `/mnt/c/...`**: don't create the venv on the Windows-mounted path — creation can silently fail or half-succeed. Always `~/fyp-venvs/rag-project`.
 - **No index yet**: `cli.py ask` auto-indexes the sample corpus on first run if no FAISS index is found; `app.py`'s sidebar has an explicit indexing control.
-- **VRAM (4GB, RTX 3050 Ti)**: the generator loads Qwen2.5-1.5B-Instruct 4-bit quantized via `bitsandbytes`. If `bitsandbytes` fails to install/import, generation silently degrades to fp16, which will likely OOM or run far slower — confirm 4-bit quantization is actually active if generation seems unusually slow or crashes with a CUDA OOM.
+- **VRAM (4GB, RTX 3050 Ti)**: the generator loads Qwen2.5-1.5B-Instruct in native fp16 (`device_map="cuda"`) as of 2026-10-11 — **not** 4-bit `bitsandbytes` quantization anymore (see `docs/ARCHITECTURE.md` §4.2 for why). Confirmed working on the real 3050Ti, but peak VRAM observed at ~3800MB/4096MB on a small sample corpus — there's only ~300MB of headroom, so a larger corpus or longer generation could OOM. If you see a CUDA OOM, that's the first thing to suspect.

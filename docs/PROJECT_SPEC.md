@@ -145,6 +145,7 @@ No paid cloud resources required for the core project. Total cost target: ₹0. 
 - **Open items remaining:**
   - Final paper draft and report polish for IEEE Access submission (`IEEE_Access_Paper_Draft.tex`).
   - `frontend/` (Figma Make scaffold) remains unused in favor of the active Streamlit app (`backend/app.py`).
+  - **Generator prompted as plain text, not via Qwen2.5-Instruct's chat template** — found 2026-10-11 while validating the teammate's push on hardware. Causes the model to sometimes ramble past a complete answer instead of stopping cleanly (it doesn't reliably predict its trained end-of-turn token outside the ChatML format it was fine-tuned on). Deferred rather than fixed immediately because switching to `tokenizer.apply_chat_template()` would likely shift the model's entropy/consistency behavior enough to need re-running the threshold calibration in §10 above. Full detail: `docs/ARCHITECTURE.md` §7, `docs/CHANGELOG.md` 2026-10-11.
 
 ## 11. Phase 2 stretch goal — confidence-gated regeneration (Completed, October 2026)
 The confidence-gated regeneration loop suggested by the guide has been successfully implemented and integrated:
