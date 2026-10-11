@@ -73,6 +73,10 @@ def generate_single_sample(
             max_new_tokens=max_new_tokens,
             do_sample=True,
             temperature=max(0.1, temperature),
+            # Without this, the model occasionally loops and restates an entire enumerated
+            # answer (e.g. a benefits list) verbatim a second time before running out of
+            # max_new_tokens -- blocking any repeated 3-gram forces it to move on instead.
+            no_repeat_ngram_size=3,
             return_dict_in_generate=True,
             output_scores=True,
             pad_token_id=tokenizer.pad_token_id
