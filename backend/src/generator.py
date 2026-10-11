@@ -50,10 +50,16 @@ def get_generator(model_name: str = "Qwen/Qwen2.5-1.5B-Instruct"):
     return _GENERATOR_MODEL, _GENERATOR_TOKENIZER
 
 def generate_single_sample(
-    prompt: str, 
-    model, 
-    tokenizer, 
-    max_new_tokens: int = 60, 
+    prompt: str,
+    model,
+    tokenizer,
+    # 150, not 60: an enumeration-style answer (e.g. "list the benefits") needs more than
+    # 60 tokens and was observed cutting off mid-word at that budget. 150 was already the
+    # tuned value for this (see docs/CHANGELOG.md 2026-09-16) before being lowered for the
+    # fp16 speed push; fp16 removes the 4-bit dequantization overhead that caused the old
+    # 16.5s baseline regardless of token count, so most of that speedup should survive
+    # restoring this.
+    max_new_tokens: int = 150,
     temperature: float = 0.3
 ) -> tuple[str, float]:
     """
