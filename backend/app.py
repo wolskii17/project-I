@@ -416,9 +416,13 @@ with st.sidebar:
         "Enable confidence-gated regeneration",
         value=False,
         help="When ON: if the answer scores below the confidence threshold, the pipeline "
-             "automatically widens the evidence pool and regenerates once. The better-scoring "
-             "answer is kept. Adds ~2x latency when it fires."
+             "regenerates once using the next-highest-ranked chunks IGP already scored but "
+             "pruned out (no new retrieval or scoring pass). The better-scoring answer is "
+             "kept. Requires IGP pruning to be ON — there's nothing pruned-out to expand into "
+             "otherwise."
     )
+    if use_regen and not use_pruning:
+        st.caption("Regeneration has no effect while IGP pruning is OFF.")
 
     st.markdown("---")
     st.markdown("### Knowledge Base Indexing")

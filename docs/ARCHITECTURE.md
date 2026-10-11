@@ -153,16 +153,17 @@ All five pipeline stages, calibration procedures, and secondary experiments exis
 - **Deployment & Speed Optimizations** — GPU generation switched from 4-bit `bitsandbytes` to native `torch.float16` (`device_map="cuda"`), reducing inference latency from $\sim 16.5\text{s}$ to $\sim 1.5\text{--}2.5\text{s}$ per query on T4 GPUs, with `max_new_tokens = 60` to prevent unprompted reasoning loops.
 
 ## 8. Confidence-Gated Regeneration Loop (Implemented)
-As scoped in `docs/PROJECT_SPEC.md` §11, the regeneration loop operates as a confidence-gated fallback mechanism:
+As scoped in `docs/PROJECT_SPEC.md` §11, the regeneration loop operates as a confidence-gated fallback mechanism. Revised 2026-10-11 to match this section's original design exactly — an earlier merged version widened retrieval and re-ran IGP scoring from scratch on retry; fixed to reuse the ranking already computed during the original pruning pass instead (see `docs/CHANGELOG.md` 2026-10-11 for why).
 
-1. **Trigger Condition:** `combined_score < 0.82` (the exact frozen, calibrated threshold).
+1. **Trigger Condition:** `combined_score < 0.82` (the exact frozen, calibrated threshold). Only applies when IGP pruning is also on (`use_pruning=True`) — there's nothing pruned-out to expand into when pruning is off.
 2. **Mechanism:**
-   - Widens candidate retrieval pool: retrieves $top\_k \times \text{regen\_multiplier}$ (default $10 \times 2 = 20$) chunks from FAISS.
-   - If IGP pruning is enabled, re-evaluates all candidates and selects the top $keep\_k = 3$ highest utility chunks.
-   - Re-generates the answer with `generate_with_confidence()` and compares scores.
+   - **No new retrieval, no new scoring pass.** `prune_chunks()` already scores and ranks every retrieved candidate during the original pruning call, discarding everything below `keep_k`. On a flagged answer, `Pipeline.run()` pulls the next `keep_k` chunks by that same already-computed rank (`scored_records[keep_k : keep_k*2]`) and appends them to the originally-kept chunks.
+   - Re-generates the answer with `generate_with_confidence()` on this expanded context and compares scores.
    - Accepts retry if `combined_score_{\text{retry}} > combined_score_{\text{initial}}`; otherwise retains original.
    - **Hard Cap:** Exactly 1 retry. No unbounded recursive loops.
+   - If there's no lower-ranked chunk left to add (already using the full retrieved set), the retry is skipped and the original flagged answer is returned as-is.
 3. **UI / Explainability Surface:** `Pipeline.run()` preserves `initial_answer`, `initial_score`, `initial_flag`, `regenerated_answer`, and `regenerated_score`. The Streamlit UI displays the poor initial response alongside the low-confidence badge that triggered the loop, directly followed by the regenerated response.
+4. **Why this shape:** reusing the already-computed IGP ranking (rather than re-retrieving and re-scoring a wider pool) keeps the retry cheap and keeps the "no new work, just surfacing what IGP already ranked" framing intact for the HAARAG-differentiation argument — see `docs/PROJECT_SPEC.md` §11 point 3. The empirical k-sweep (§9 below) also found 100% retrieval recall at `k_retrieve=10` on the calibration corpus, so widening retrieval on retry would have bought little in practice anyway.
 
 ## 9. Empirical Hyperparameter Tuning ($k_{\text{retrieve}}$ and $k_{\text{keep}}$)
 Settling on $k$ follows a two-stage empirical sweep bounded by the corpus size $N$:

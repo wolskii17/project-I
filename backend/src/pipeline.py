@@ -64,15 +64,16 @@ class Pipeline:
         use_pruning: bool = True,
         entropy_scale: float = 0.16,
         confidence_threshold: float = 0.82,
-        use_regen: bool = False,
-        regen_top_k_multiplier: int = 2
+        use_regen: bool = False
     ) -> dict:
         """
         Executes the full RAG pipeline for a given query:
         - If use_pruning=True (Treatment): Retrieves top_k, applies IGP scoring to select top keep_k.
         - If use_pruning=False (Baseline): Retrieves top_k and passes all of it to the generator
           unfiltered (naive RAG) -- keep_k has no effect in this mode.
-        - If use_regen=True: If confidence falls below threshold, retries once with widened top_k.
+        - If use_regen=True (requires use_pruning=True): if confidence falls below threshold,
+          retries once by expanding the context with the next-highest-ranked chunks IGP already
+          scored but had pruned out -- no new retrieval, no new scoring pass (docs/ARCHITECTURE.md §8).
         """
         if self.index is None or not self.chunks:
             raise RuntimeError(
@@ -149,31 +150,23 @@ class Pipeline:
         )
 
         # --- Confidence-gated regeneration (one retry only) ---
-        # Only fires when: (a) use_regen is True, (b) the answer is below threshold.
-        # On retry: widens the evidence pool by bumping top_k, re-prunes, re-generates.
-        # The better-scoring result (original vs. retry) is returned.
+        # Only fires when: (a) use_regen is True, (b) use_pruning is True (there's nothing
+        # pruned-out to expand into otherwise), (c) the answer is below threshold.
+        # On retry: expands the context with the next keep_k chunks by IGP rank that were
+        # already scored during the original pruning pass but fell below the cutoff -- reuses
+        # that ranking as-is, no new retrieval and no new scoring pass. This is what keeps the
+        # retry mechanistically tied to Paper A's generator-utility scoring instead of being a
+        # generic "try again with more stuff" loop (docs/ARCHITECTURE.md §8).
         regen_result = None
-        if use_regen and gen_result["is_low_confidence"]:
-            wider_k = top_k * regen_top_k_multiplier
-            retry_retrieved, retry_sim_scores = retrieve(
-                question, self.index, self.chunks, top_k=wider_k
-            )
-            if retry_retrieved:
-                if use_pruning:
-                    retry_pruned, retry_scored = prune_chunks(
-                        chunks=retry_retrieved,
-                        question=question,
-                        model=model,
-                        tokenizer=tokenizer,
-                        keep_top_k=keep_k,
-                        max_eval_chunks=len(retry_retrieved)
-                    )
-                else:
-                    retry_pruned = retry_retrieved
+        if use_regen and use_pruning and gen_result["is_low_confidence"]:
+            remaining_records = scored_records[keep_k:]
+            if remaining_records:
+                next_batch = [r["chunk"] for r in remaining_records[:keep_k]]
+                expanded_context = pruned_chunks + next_batch
 
                 regen_result = generate_with_confidence(
                     question=question,
-                    context_chunks=retry_pruned,
+                    context_chunks=expanded_context,
                     model=model,
                     tokenizer=tokenizer,
                     entropy_scale=entropy_scale,
