@@ -54,7 +54,13 @@ def _next_token_confidence(prompt: str, model, tokenizer) -> float:
     inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=1024).to(model.device)
     outputs = model(**inputs)
     next_token_logits = outputs.logits[0, -1, :]
-    probs = torch.softmax(next_token_logits, dim=-1)
+    # Softmax/log computed in float32: under native fp16 weights the next-token
+    # distribution is sharply peaked, so low-probability tokens round to exactly
+    # 0.0 in fp16. 1e-12 underflows to 0 in fp16 too (below its subnormal range),
+    # so log(0 + 1e-12) == log(0) == -inf there, and 0.0 * -inf == nan, poisoning
+    # the whole entropy sum. float32 actually represents 1e-12, so the epsilon
+    # does its job.
+    probs = torch.softmax(next_token_logits.float(), dim=-1)
     log_probs = torch.log(probs + 1e-12)
     entropy = -(probs * log_probs).sum().item()
     return -entropy
