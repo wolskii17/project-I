@@ -8,6 +8,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 from sentence_transformers import util
 from src.embedder import get_embedder
+from src.groundedness import groundedness_score
 
 _GENERATOR_MODEL = None
 _GENERATOR_TOKENIZER = None
@@ -104,12 +105,41 @@ def generate_with_confidence(
     model,
     tokenizer,
     entropy_scale: float = 0.16,
-    confidence_threshold: float = 0.82
+    confidence_threshold: float = 0.82,
+    use_groundedness: bool = False,
+    groundedness_scale: float = 0.1
 ) -> dict:
     """
     1. Generates the primary answer + calculates token-level predictive entropy.
     2. Generates a 2nd low-temp sample to measure semantic consistency.
-    3. Combines both into ONE confidence score and flags against ONE threshold.
+    3. Combines both (plus, optionally, groundedness) into ONE confidence score
+       and flags against ONE threshold.
+
+    `use_groundedness` (default False, experimental -- src/groundedness.py):
+    entropy and consistency both measure the model's confidence in its own
+    generated words, not whether those words are attributable to the retrieved
+    evidence. Revived 2026-10-11 after a real calibration run showed exactly
+    this gap concretely: on a 50-question benchmark, the model's confidently
+    *fabricated* specific wrong answers (e.g. an invented stock ticker, an
+    invented sick-day count) scored the HIGHEST confidence of any group in the
+    whole set -- higher than genuinely correct answers -- because a short,
+    fluent, internally-consistent invention looks identical to this signal as
+    a short, fluent, internally-consistent correct answer. When True, adds a
+    third component -- the best NLI entailment probability between the answer
+    and any one kept context chunk -- and switches the combination rule from a
+    0.5/0.5 weighted average to min() across all three normalized components
+    (see the weakest-link comment below for why an average doesn't work here).
+    Off by default so it doesn't change the existing calibrated demo behavior
+    until it's been validated on real hardware.
+
+    `groundedness_scale` (default 0.1, placeholder like entropy_scale): raw
+    NLI entailment probabilities run much lower in absolute terms than
+    entropy/consistency's typical ~0.7-0.9 range even for genuinely grounded
+    answers. Without rescaling, groundedness would barely move a three-way
+    average and get swamped by the other two components -- the same problem
+    entropy_scale already solved once, solved the same way:
+    `norm_groundedness = min(1.0, groundedness / groundedness_scale)` maps a
+    grounded answer near 1.0 and an ungrounded one near 0.0.
 
     Per docs/ARCHITECTURE.md Section 3, the flagging rule is:
         confidence = 0.5 * normalized(entropy) + 0.5 * consistency
@@ -162,8 +192,21 @@ def generate_with_confidence(
     norm_entropy_conf = max(0.0, min(1.0, 1.0 - (entropy / (2.0 * max(entropy_scale, 1e-5)))))
     norm_consist_conf = max(0.0, min(1.0, consistency))
 
-    # Combined confidence score and hallucination risk score
-    combined_score = round(0.5 * norm_entropy_conf + 0.5 * norm_consist_conf, 4)
+    groundedness = None
+    if use_groundedness:
+        groundedness = groundedness_score(answer1, context_chunks)
+        norm_groundedness_conf = max(0.0, min(1.0, groundedness / max(groundedness_scale, 1e-5)))
+        # Weakest-link, not an average: two confident-but-blind signals (entropy,
+        # consistency) can always outvote one correctly-low groundedness score in a
+        # mean, which is exactly how a fluent fabrication slips through. Grounding is
+        # a necessary condition, not one of three equal votes -- an answer that's
+        # fluent and self-consistent but unsupported by any kept evidence should not
+        # get to "average out" to still-confident.
+        combined_score = round(
+            min(norm_entropy_conf, norm_consist_conf, norm_groundedness_conf), 4
+        )
+    else:
+        combined_score = round(0.5 * norm_entropy_conf + 0.5 * norm_consist_conf, 4)
     hallucination_risk = round(1.0 - combined_score, 4)
 
     # Single-threshold flag determination -- the only decision rule, matching
@@ -178,6 +221,7 @@ def generate_with_confidence(
         "sample2": answer2,
         "entropy": round(entropy, 4),
         "consistency": round(consistency, 4),
+        "groundedness": round(groundedness, 4) if groundedness is not None else None,
         "combined_score": combined_score,
         "hallucination_risk": hallucination_risk,
         "flag": flag,

@@ -64,7 +64,9 @@ class Pipeline:
         use_pruning: bool = True,
         entropy_scale: float = 0.16,
         confidence_threshold: float = 0.82,
-        use_regen: bool = False
+        use_regen: bool = False,
+        use_groundedness: bool = False,
+        groundedness_scale: float = 0.1
     ) -> dict:
         """
         Executes the full RAG pipeline for a given query:
@@ -146,7 +148,9 @@ class Pipeline:
             model=model,
             tokenizer=tokenizer,
             entropy_scale=entropy_scale,
-            confidence_threshold=confidence_threshold
+            confidence_threshold=confidence_threshold,
+            use_groundedness=use_groundedness,
+            groundedness_scale=groundedness_scale
         )
 
         # --- Confidence-gated regeneration (one retry only) ---
@@ -170,7 +174,9 @@ class Pipeline:
                     model=model,
                     tokenizer=tokenizer,
                     entropy_scale=entropy_scale,
-                    confidence_threshold=confidence_threshold
+                    confidence_threshold=confidence_threshold,
+                    use_groundedness=use_groundedness,
+                    groundedness_scale=groundedness_scale
                 )
 
         # Pick the better-scoring result (original beats retry if scores are equal)
@@ -189,6 +195,7 @@ class Pipeline:
             "sample2": final_result["sample2"],
             "entropy": final_result["entropy"],
             "consistency": final_result["consistency"],
+            "groundedness": final_result.get("groundedness"),
             "combined_score": final_result["combined_score"],
             "hallucination_risk": final_result["hallucination_risk"],
             "flag": final_result["flag"],

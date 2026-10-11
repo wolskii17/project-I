@@ -89,6 +89,13 @@ def ask(
         help="If the answer is flagged Not Confident, retry once by expanding the context with "
              "the next-ranked chunks IGP already scored but pruned out. Requires IGP pruning "
              "(ignored with --no-prune)."
+    ),
+    use_groundedness: bool = typer.Option(
+        False, "--groundedness",
+        help="Experimental third confidence component: NLI entailment check between the answer "
+             "and the kept context. Switches the combination rule to weakest-link (min) instead "
+             "of a 0.5/0.5 average, so a fluent but unsupported claim can't average out to "
+             "still-confident."
     )
 ):
     """
@@ -111,7 +118,8 @@ def ask(
             use_pruning=not no_prune,
             entropy_scale=entropy_scale,
             confidence_threshold=confidence_threshold,
-            use_regen=use_regen
+            use_regen=use_regen,
+            use_groundedness=use_groundedness
         )
 
     # 1. Evidence Table
@@ -144,6 +152,10 @@ def ask(
     confidence_body = (
         f"Predictive Token Entropy : [bold]{result['entropy']:.4f}[/bold] (diagnostic input, not a threshold itself)\n"
         f"Semantic Consistency    : [bold]{result['consistency']:.4f}[/bold] (diagnostic input, not a threshold itself)\n"
+    )
+    if result.get("groundedness") is not None:
+        confidence_body += f"Groundedness (NLI)      : [bold]{result['groundedness']:.4f}[/bold] (best entailment vs. kept context, diagnostic input)\n"
+    confidence_body += (
         f"Combined Confidence     : [bold]{result['combined_score']:.4f}[/bold] vs. threshold [bold]{confidence_threshold}[/bold] ({score_pct:.1f}% confidence | {risk_pct:.1f}% risk)\n"
         f"Signal Flag             : [{flag_color}]{result['flag']}[/{flag_color}]"
     )
