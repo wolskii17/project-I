@@ -86,9 +86,14 @@ python cli.py ask "..." --entropy-scale 0.16 --confidence-threshold 0.82
 # Confidence-gated regeneration: retries once with IGP's next-ranked chunks if flagged
 # Not Confident. Requires IGP pruning to be on (ignored with --no-prune).
 python cli.py ask "..." --regen
+
+# Groundedness (NLI entailment) check -- opt-in third confidence component, off by
+# default. Validated 2026-10-11 to catch confident fabrications entropy+consistency
+# alone misses, but not yet calibrated for this combination (see docs/ARCHITECTURE.md §10).
+python cli.py ask "..." --groundedness
 ```
 
-CLI output: an evidence table (KEPT/PRUNED per chunk with IGP score), the generated answer, a confidence panel (entropy, consistency, combined score vs. threshold, flag), and — when `--regen` is passed — a fourth panel reporting whether a retry was attempted and whether it was accepted.
+CLI output: an evidence table (KEPT/PRUNED per chunk with IGP score), the generated answer, a confidence panel (entropy, consistency, combined score vs. threshold, flag -- plus a groundedness line when `--groundedness` is passed), and — when `--regen` is passed — a fourth panel reporting whether a retry was attempted and whether it was accepted.
 
 ## 4a. Running the real Review 3 demo corpus live
 
