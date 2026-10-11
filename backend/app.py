@@ -544,7 +544,7 @@ if active_result is not None:
             render_expandable_text("Initial Response", result.get("initial_answer", result["answer"]))
             st.caption(f"Score: `{init_score:.3f}` | Status: **{init_flag}** (Triggered regeneration retry)")
 
-        st.markdown("##### 🔄 Regenerated Response (After Widened Evidence Retrieval)")
+        st.markdown("##### 🔄 Regenerated Response (After Expanding With Next-Ranked IGP Chunks)")
         with st.container(border=True):
             render_expandable_text("Regenerated Response", result["regenerated_answer"])
             regen_score = result.get("regenerated_score", result["combined_score"])
@@ -570,10 +570,15 @@ if active_result is not None:
             f"🔄 **Regeneration fired** — original score was `{result['regen_original_score']:.3f}` "
             f"({result['regen_original_flag']}). Retry improved score to `{result['combined_score']:.3f}`."
         )
-    elif use_regen and not result.get("regen_fired") and result["is_low_confidence"]:
+    elif use_regen and result.get("regen_attempted") and result["is_low_confidence"]:
         st.warning(
-            f"🔄 **Regeneration fired but did not improve** — keeping original answer "
+            f"🔄 **Regeneration attempted but did not improve** — keeping original answer "
             f"(score `{result['regen_original_score']:.3f}`)."
+        )
+    elif use_regen and not result.get("regen_attempted") and result["is_low_confidence"]:
+        st.caption(
+            "🔄 Regeneration did not attempt a retry — either IGP pruning is off, or there "
+            "were no lower-ranked chunks left to expand into."
         )
     elif use_regen and not result["is_low_confidence"]:
         st.caption("✅ Regeneration not needed — confidence already above threshold.")

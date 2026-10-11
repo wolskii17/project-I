@@ -83,6 +83,12 @@ def ask(
     confidence_threshold: float = typer.Option(
         0.82, "--confidence-threshold", "-c",
         help="Flag LOW CONFIDENCE when the combined score falls below this. Calibrated to 0.82 via ROC/Youden's J."
+    ),
+    use_regen: bool = typer.Option(
+        False, "--regen",
+        help="If the answer is flagged Not Confident, retry once by expanding the context with "
+             "the next-ranked chunks IGP already scored but pruned out. Requires IGP pruning "
+             "(ignored with --no-prune)."
     )
 ):
     """
@@ -104,7 +110,8 @@ def ask(
             keep_k=keep_k,
             use_pruning=not no_prune,
             entropy_scale=entropy_scale,
-            confidence_threshold=confidence_threshold
+            confidence_threshold=confidence_threshold,
+            use_regen=use_regen
         )
 
     # 1. Evidence Table
@@ -141,6 +148,35 @@ def ask(
         f"Signal Flag             : [{flag_color}]{result['flag']}[/{flag_color}]"
     )
     console.print(Panel(confidence_body, title=f"[bold {flag_color}]Confidence Calibration[/bold {flag_color}]", expand=False))
+
+    # 4. Regeneration Loop Panel (only shown when --regen was requested)
+    if use_regen:
+        if result.get("regen_fired"):
+            regen_body = (
+                f"Initial answer    : {result['initial_answer']}\n"
+                f"Initial score     : [bold]{result['initial_score']:.4f}[/bold] ({result['initial_flag']})\n"
+                f"Regenerated answer: {result['answer']}\n"
+                f"Regenerated score : [bold green]{result['combined_score']:.4f}[/bold green] (accepted -- improved over initial)"
+            )
+            console.print(Panel(regen_body, title="[bold cyan]Regeneration Loop -- Retry Accepted[/bold cyan]", expand=False))
+        elif result.get("regen_attempted"):
+            regen_body = (
+                f"Initial score: [bold]{result['regen_original_score']:.4f}[/bold] ({result['regen_original_flag']})\n"
+                f"Retry score  : [bold]{result['regenerated_score']:.4f}[/bold] ({result['regenerated_flag']})\n"
+                f"Retry did not improve on the original -- original answer retained."
+            )
+            console.print(Panel(regen_body, title="[bold yellow]Regeneration Loop -- Retry Attempted, Not Accepted[/bold yellow]", expand=False))
+        elif is_low:
+            console.print(Panel(
+                "No retry attempted -- either IGP pruning is off (--no-prune), or there were "
+                "no lower-ranked chunks left to expand into.",
+                title="[dim]Regeneration Loop -- Not Attempted[/dim]", expand=False
+            ))
+        else:
+            console.print(Panel(
+                "Not needed -- confidence was already above threshold.",
+                title="[dim]Regeneration Loop -- Not Needed[/dim]", expand=False
+            ))
 
 if __name__ == "__main__":
     app()
