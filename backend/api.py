@@ -116,15 +116,21 @@ def run_question(question: str, use_pruning: bool, top_k: int, keep_k: int, use_
     # subset that went to the generator. `scores` lines up with `retrieved`: the IGP score
     # when pruning is on, the cosine similarity when it is off.
     kept = set(result["pruned"])
+    # If a retry ran AND its answer was the one kept, the answer on screen was written from
+    # the kept chunks plus the ones the retry added. If the retry lost, the answer on screen
+    # is the first one, written from the kept chunks only, so nothing counts as added.
+    added = set(result.get("regen_added") or []) if result.get("regen_fired") else set()
     evidence = [
         {
             "rank": i + 1,
             "text": chunk,
             "score": float(result["scores"][i]) if i < len(result["scores"]) else 0.0,
             "kept": chunk in kept,
+            "added": chunk in added,
         }
         for i, chunk in enumerate(result["retrieved"])
     ]
+    used_chunks = [e["text"] for e in evidence if e["kept"] or e["added"]]
 
     # The same normalisation generate_with_confidence() applies, repeated here only so the
     # page can show the two parts of the score next to each other.
@@ -134,6 +140,7 @@ def run_question(question: str, use_pruning: bool, top_k: int, keep_k: int, use_
     if result.get("regen_attempted"):
         regen = {
             "accepted": bool(result["regen_fired"]),
+            "tried_count": len(result.get("regen_added") or []),
             "initial_answer": result["initial_answer"],
             "initial_score": result["initial_score"],
             "retry_answer": result["regenerated_answer"],
@@ -158,7 +165,8 @@ def run_question(question: str, use_pruning: bool, top_k: int, keep_k: int, use_
         "evidence": evidence,
         "retrieved_count": len(result["retrieved"]),
         "kept_count": len(result["pruned"]),
-        "context_words": sum(len(c.split()) for c in result["pruned"]),
+        "added_count": len(added),
+        "context_words": sum(len(c.split()) for c in used_chunks),
         "regen": regen,
         "seconds": round(seconds, 1),
     }
