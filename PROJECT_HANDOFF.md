@@ -39,12 +39,13 @@ The drop in invented answers is statistically significant (p = 0.036). The rise 
 - Groundedness is **dropped** from the reported method. The code stays, off by default.
 - The CLI and Streamlit app must **not** say "answer-start entropy". The on-screen label is "Predictive Token Entropy" / "Entropy". Code comments and docs do say what it is.
 - The entropy scale was raised from 1.66 to 3.3 purely so scores read near 0.8.
+- The hand labels will **not** be cross-checked. The user judged it not worth the time (2026-10-12). `backend/label_review.py` and `data/eval/label_review.csv` exist if that changes. Do not raise it again unprompted.
 - **No more** confidence-signal variants, evaluation sets or threshold searches. The user wants "decent results" to demonstrate, and said the examiner will not inspect the code.
 - The user stopped an unrequested GPU run mid-session. Ask before starting long runs.
 
 ## What has NOT been done
 - **Merge** `news-eval-calibration` into `main`, and **push** to the `teammate` remote. Both are the user's call.
-- **Cross-check of the hand labels.** Claude read and labelled all 220 answers to unanswerable questions (`data/eval/eval_news_multi_manual_labels.json`) and drafted all 288 questions. Nobody else has checked them. The report says so.
+- **The hand labels are single-reader and will stay that way.** Claude read and labelled all 220 answers to unanswerable questions (`data/eval/eval_news_multi_manual_labels.json`) and drafted all 288 questions. The user decided not to cross-check them. The report states that they have not been independently checked.
 - **Kailash needs the article texts.** `data/raw/` is gitignored, so the four `.txt` files and `news_demo_files/` must be sent to him separately. The source URLs are in each `_qa.json`.
 - **Report loose ends:** Section 4.6 (individual contribution) is still a placeholder; page numbers in the contents list and list of tables are estimates; the report discloses AI assistance with questions and labels, which the students may want to reword after cross-checking.
 - **Reliability diagram and Expected Calibration Error**, planned in `docs/ARCHITECTURE.md` §3, never produced.
@@ -56,7 +57,6 @@ The drop in invented answers is statistically significant (p = 0.036). The rise 
 ## Natural next steps (offer, don't assume)
 1. Walk the user through the branch diff (especially `backend/src/generator.py`) so they can defend it, then merge.
 2. Rehearse the live demo with the question pairs in `docs/SETUP_AND_TESTING.md` §4c. The confidence score is higher under pruning on only about 6 questions in 10, so choose what is shown.
-3. Cross-check the labels with Kailash, then re-run `python eval_news_calibration.py --analyze` and `python eval_onset_confidence.py --analyze` if any label changes.
-4. Write Section 4.6 of the report and fix its page numbers in Word.
+3. Write Section 4.6 of the report and fix its page numbers in Word.
 
 Ask which the user wants to do.

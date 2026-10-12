@@ -923,7 +923,7 @@ body(
     "state. Thirty six answerable questions concern facts older than the model's training "
     "cutoff, such as the history of a scheme, and are marked so that results can be reported "
     "with and without them. The questions and the judgements of the answers were prepared with "
-    "the help of an AI assistant and are to be cross checked by both project members."
+    "the help of an AI assistant and have not been independently cross checked."
 )
 
 section_heading("3.6 Implementation Notes and Deviations")
