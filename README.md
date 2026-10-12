@@ -142,7 +142,7 @@ streamlit run app.py
 Open `http://localhost:8501` to access:
 - **Interactive Retrieval & Pruning Inspector:** View retrieved chunks with color-coded **KEPT** vs. **PRUNED** badges and individual IGP utility scores.
 - **Answer & Uncertainty Gauges:** Live predictive entropy, sample consistency, and confidence rating.
-- **Sequential Regeneration Comparison:** Observe the initial poor response side-by-side with the improved regenerated response when confidence falls below $\tau = 0.82$.
+- **Sequential Regeneration Comparison:** Observe the initial poor response side-by-side with the improved regenerated response when confidence falls below $\tau = 0.85$.
 - **Custom Document Ingestion:** Drag and drop custom `.txt`, `.docx`, or `.pdf` files to index on the fly.
 
 ### 3. Run via Command-Line Interface (CLI)

@@ -1258,7 +1258,7 @@ bullet_list([
     "evaluation set on which it is reported. The rise under pruning is small and its "
     "statistical significance depends on how the questions are divided.",
     "The judgement of answers to unanswerable questions was made by reading each answer, in a "
-    "first pass assisted by an AI assistant, and has not yet been cross checked by a second "
+    "first pass assisted by an AI assistant, and has not been cross checked by a second "
     "reader. Answers to answerable questions were judged by matching key terms, which can "
     "accept an answer that contains the right term alongside a wrong statement.",
     "Each question was run once per condition. The generator samples its output, so repeated "

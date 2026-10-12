@@ -91,7 +91,7 @@ An evaluation set = a list of (question, correct answer) pairs used to check sys
 3. **Total target evaluation set size: ~250–350 QA pairs** (public benchmark + custom domain combined).
 
 **Status as of 2026-10-12.** What was actually built differs from the plan above:
-- **Recent-news corpus: built.** Four news articles (three from The Indian Express, one from The Hindu, published 22 September to 11 October 2026), 288 questions: 178 answerable with gold answers and 110 unanswerable. Question sets are in `data/eval/`; the article texts are gitignored in `data/raw/`. The questions and the judgements of the answers were drafted with Claude and still need the cross-check described above.
+- **Recent-news corpus: built.** Four news articles (three from The Indian Express, one from The Hindu, published 22 September to 11 October 2026), 288 questions: 178 answerable with gold answers and 110 unanswerable. Question sets are in `data/eval/`; the article texts are gitignored in `data/raw/`. The questions and the judgements of the answers were drafted with Claude. The cross-check described above was not done, by the user's decision on 2026-10-12 (see §10).
 - **Synthetic corpus: built by the second teammate.** 50 questions over look-alike job postings and a contradicting memo (`backend/eval_calibration.py`), labelled by answerability only.
 - **SQuAD / TriviaQA: not used.** The model may have seen them in training, which is the confound the news corpus exists to avoid.
 - **Niche Wikipedia filler: not needed.**
@@ -161,7 +161,7 @@ No paid cloud resources required for the core project. Total cost target: ₹0. 
 ## 11. Phase 2 stretch goal — confidence-gated regeneration (Completed, October 2026)
 The confidence-gated regeneration loop suggested by the guide has been successfully implemented and integrated:
 
-1. **Trigger Condition:** Evaluated against the confidence threshold: `combined_score < 0.67` (0.82 before the 2026-10-12 change of confidence score, see `docs/ARCHITECTURE.md` §3).
+1. **Trigger Condition:** Evaluated against the confidence threshold: `combined_score < 0.85` (0.82 before the 2026-10-12 change of confidence score, see `docs/ARCHITECTURE.md` §3).
 2. **Mechanism (Differentiated from HAARAG):**
    - **Internal Uncertainty Trigger:** Fired exclusively by the model's internal token entropy and 2-sample consistency check, not external surface-level cosine similarity.
    - **IGP-Driven Evidence Expansion:** On retry, the next $keep\_k = 3$ chunks from the ranking IGP already computed are appended to the kept context. No new retrieval and no new scoring pass (corrected 2026-10-11 from an earlier version that widened retrieval to 20 and re-pruned).
