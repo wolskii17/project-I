@@ -194,6 +194,7 @@ class Pipeline:
             "answer": final_result["answer"],
             "sample2": final_result["sample2"],
             "entropy": final_result["entropy"],
+            "token_entropies": final_result.get("token_entropies"),
             "consistency": final_result["consistency"],
             "groundedness": final_result.get("groundedness"),
             "combined_score": final_result["combined_score"],

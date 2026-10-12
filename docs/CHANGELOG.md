@@ -28,6 +28,39 @@ Newest first. One entry per session/major change.
   - **Also survives:** the CTC question still went wrong in this run (hedged, then gave "INR17,00,000" instead of INR14,03,046), so that failure is not explained by the bug alone. One sample, not re-tested 6 times.
   - The two corpora need different thresholds: about 0.82 to 0.85 here, about 0.68 on the news article. Scores in this script are also collected with `entropy_scale=0.3`, so they are not on the same scale as the news run (0.16).
 - **Prepared the news article for a live demo**: `data/raw/chennai_metro_demo_files/` holds the 14 paragraphs as separate `.txt` files for the Streamlit uploader (gitignored with the rest of `data/raw/`). Steps and suggested question pairs: `docs/SETUP_AND_TESTING.md` §4c.
+- **Extended the news evaluation from one article to four, indexed together as one 44-chunk corpus, 288 questions** (`data/eval/<article>_qa.json`, article text in the gitignored `data/raw/<article>.txt`):
+
+  | Article | Role | Answerable | Unanswerable |
+  |---|---|---|---|
+  | `chennai_metro` (Indian Express, 2026-10-11) | base | 60 | 40 |
+  | `breakfast_scheme` (Indian Express, 2026-09-22) | similar: same author, same Chief Minister, same former Chief Ministers, look-alike "Rs ... crore" figures, different event | 54 | 30 |
+  | `cricket_t20i` (The Hindu, match played 2026-10-11) | different topic; same date as the metro event, so date questions are confusable | 33 | 20 |
+  | `sitharaman_investment` (Indian Express, 2026-10-03) | different topic | 31 | 20 |
+
+  36 answerable questions are tagged `"pretrain": true` (34 from the breakfast article's 2022-2023 and older school-meal history, 2 general-knowledge ones from the Sitharaman article) so results can be reported with and without facts the model could know from training. An Economic Times report of the same Chennai event was considered and left out: it repeats facts already in the metro article, contradicts two of them, and would have made one existing unanswerable question answerable.
+- **`backend/eval_news_calibration.py` now takes any set of articles** (`--articles`, `--out`), adds a held-out split (every 5th question of each article and type is a calibration question; the threshold is picked there on the baseline run and applied unchanged to both conditions on the other 80%, as `docs/ARCHITECTURE.md` §3 specifies), reports results per article and with pre-cutoff questions excluded, and records per-token entropies and per-chunk scores. `backend/src/generator.py` and `pipeline.py` now return `token_entropies` alongside the mean entropy (additive, nothing else changes). The single-article files were renamed to match (`data/raw/chennai_metro.txt`, `data/eval/eval_news_manual_labels.json`); the single-article results are unchanged.
+- **Results on the four-article set (real RTX 3050 Ti, 576 pipeline runs, `backend/eval_news_multi_results.md`).** All 220 answers to unanswerable questions were again read and labelled by hand (`data/eval/eval_news_multi_manual_labels.json`).
+
+  | | Baseline | Pruned |
+  |---|---|---|
+  | Answerable correct (of 178) | 165 | 165 |
+  | Unanswerable: clean refusal (of 110) | 39 | 51 |
+  | Unanswerable: invented an answer (of 110) | 64 (+7 hedged) | 51 (+8 hedged) |
+  | Total wrong answers (of 288) | 84 | 72 |
+  | Context words given to the generator | 671 | 198 |
+  | AUC of the default confidence score against correctness | 0.57 | 0.57 |
+  | Flag rate on the test split, threshold calibrated on the calibration split (0.767) | 45% | 54% |
+  | Flag rate on the test split at the frozen 0.82 | 66% | 77% |
+
+  - **Pruning improved answers again, on a harder corpus.** 28 questions went from wrong to right under pruning and 16 from right to wrong (exact McNemar p = 0.10 overall). The gain is in unanswerable questions (20 fixed against 8 broken, p = 0.036); answerable questions were a wash (8 against 8). Per article, wrong answers went 31 to 23 (metro), 17 to 18 (breakfast), 20 to 16 (cricket), 16 to 15 (Sitharaman).
+  - **Cost of pruning:** the answer paragraph was pruned away for 9 of 178 answerable questions (95% retention), and 8 of those 9 were then answered wrongly.
+  - **The confidence signal is close to chance.** AUC against correctness is 0.57 in both conditions (0.55 with pre-cutoff questions excluded), down from 0.65 on the metro article alone. On the held-out test split the calibrated threshold catches 35 of 64 wrong answers at the cost of flagging 68 of 165 correct ones.
+  - **The core hypothesis is not supported, and the flag rate moved the wrong way:** it rose under pruning (45% to 54%) while wrong answers fell (84 to 72).
+  - **Neither proposed fix helped.** Groundedness (min of three): 0.58 baseline, 0.48 pruned. Entropy over only the first 5, 10 or 20 tokens: 0.48 to 0.53 baseline, 0.59 to 0.62 pruned. Consistency alone (0.59, 0.63) is marginally the best single component.
+  - **A likely reason the entropy component carries so little:** 83% of the per-token entropies recorded are exactly zero. `generate()` returns scores after the logits are divided by the 0.3 sampling temperature, which sharpens every distribution towards certainty before entropy is measured. Computing entropy on the raw logits instead is untested and needs a new GPU run.
+  - **Other things seen in the answers:** a quarter of answers run to the full 150-token limit; with several articles indexed, off-topic chunks leak into answers (the metro "Samagra Shiksha funds" question was answered with the breakfast scheme's Rs 724 crore; a refusal cited "nutrition programs, Kautilya's Arthashastra, and cricket matches"); and the model sometimes writes "217. 63" for 217.63, which the judge now normalises.
+  - **Frozen defaults still unchanged** (`entropy_scale=0.16`, `confidence_threshold=0.82`).
+- **Demo files** for the Streamlit uploader now cover all four articles: `data/raw/news_demo_files/` (44 one-paragraph files, gitignored).
 
 ## 2026-10-11
 - **Merged the second teammate's latest push** (`48a92b7`/`ae8fee2` on `Kailash-Murali/project-I`) onto a `teammate-integration` branch (not yet merged to `main`), covering real progress on the biggest open blocker from the last session plus two new issues found while validating it:

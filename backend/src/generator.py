@@ -84,9 +84,10 @@ def generate_single_sample(
     # restoring this.
     max_new_tokens: int = 150,
     temperature: float = 0.3
-) -> tuple[str, float]:
+) -> tuple[str, float, list[float]]:
     """
-    Generates a single answer sample and computes average token predictive entropy.
+    Generates a single answer sample. Returns the answer, its average token predictive
+    entropy, and the per-token entropies that average was taken over (in generation order).
     """
     inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=1536).to(model.device)
     
@@ -121,11 +122,14 @@ def generate_single_sample(
         probs = torch.softmax(scores_tensor, dim=-1)
         log_probs = torch.log(probs + 1e-12)
         # Shannon entropy per token: - sum(p * log(p))
-        token_entropy = -(probs * log_probs).sum(dim=-1).mean().item()
+        per_token = -(probs * log_probs).sum(dim=-1)
+        token_entropy = per_token.mean().item()
+        token_entropies = [round(float(e), 4) for e in per_token.tolist()]
     else:
         token_entropy = 0.0
-        
-    return answer, float(token_entropy)
+        token_entropies = []
+
+    return answer, float(token_entropy), token_entropies
 
 def generate_with_confidence(
     question: str,
@@ -204,10 +208,10 @@ def generate_with_confidence(
     )
 
     # Sample 1: primary answer and entropy
-    answer1, entropy = generate_single_sample(prompt, model, tokenizer, temperature=0.3)
+    answer1, entropy, token_entropies = generate_single_sample(prompt, model, tokenizer, temperature=0.3)
 
     # Sample 2: consistency check sample
-    answer2, _ = generate_single_sample(prompt, model, tokenizer, temperature=0.3)
+    answer2, _, _ = generate_single_sample(prompt, model, tokenizer, temperature=0.3)
 
     # Semantic consistency using sentence embedding similarity
     embed_model = get_embedder()
@@ -248,6 +252,9 @@ def generate_with_confidence(
         "answer": answer1,
         "sample2": answer2,
         "entropy": round(entropy, 4),
+        # Per-token entropies of the primary answer, kept so alternative ways of
+        # summarising them (e.g. first few tokens only) can be tried offline.
+        "token_entropies": token_entropies,
         "consistency": round(consistency, 4),
         "groundedness": round(groundedness, 4) if groundedness is not None else None,
         "combined_score": combined_score,
