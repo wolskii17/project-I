@@ -5,13 +5,35 @@ computes token-level predictive entropy, runs a 2-sample consistency check, and 
 """
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    BitsAndBytesConfig,
+    LogitsProcessor,
+    LogitsProcessorList,
+    NoRepeatNGramLogitsProcessor,
+)
 from sentence_transformers import util
 from src.embedder import get_embedder
 from src.groundedness import groundedness_score
 
 _GENERATOR_MODEL = None
 _GENERATOR_TOKENIZER = None
+
+# Long enough that an answer can mention the same name or figure twice ("Rahul Gandhi ...
+# hosted Rahul Gandhi"), short enough to stop a whole list being restated verbatim.
+ANSWER_NO_REPEAT_NGRAM = 8
+
+
+class AnswerOnlyNoRepeatNGram(LogitsProcessor):
+    """Blocks repeated n-grams within the generated answer only, ignoring the prompt."""
+
+    def __init__(self, ngram_size: int, prompt_length: int):
+        self.inner = NoRepeatNGramLogitsProcessor(ngram_size)
+        self.prompt_length = prompt_length
+
+    def __call__(self, input_ids, scores):
+        return self.inner(input_ids[:, self.prompt_length:], scores)
 
 def get_generator(model_name: str = "Qwen/Qwen2.5-1.5B-Instruct"):
     """
@@ -76,8 +98,14 @@ def generate_single_sample(
             temperature=max(0.1, temperature),
             # Without this, the model occasionally loops and restates an entire enumerated
             # answer (e.g. a benefits list) verbatim a second time before running out of
-            # max_new_tokens -- blocking any repeated 3-gram forces it to move on instead.
-            no_repeat_ngram_size=3,
+            # max_new_tokens -- blocking a repeated n-gram forces it to move on instead.
+            # NOT generate()'s built-in no_repeat_ngram_size: for a decoder-only model that
+            # also counts the prompt, so the model was forbidden from copying any 3-token
+            # span out of the retrieved context and garbled every name, date and number
+            # it tried to quote ("Arun Jainranahan", "October 28, 1976").
+            logits_processor=LogitsProcessorList([
+                AnswerOnlyNoRepeatNGram(ANSWER_NO_REPEAT_NGRAM, inputs["input_ids"].shape[1])
+            ]),
             return_dict_in_generate=True,
             output_scores=True,
             pad_token_id=tokenizer.pad_token_id

@@ -121,6 +121,17 @@ The 6 questions (exactly as used for the recorded results in `eval_results.md`):
 5. What day off does Kinaxis give employees every month?
 6. What is the capital of Australia? (out-of-corpus abstention test)
 
+## 4b. Running the news-article evaluation
+
+```bash
+python eval_news_calibration.py            # ~35 min on the 3050 Ti: 100 questions x baseline and pruned
+python eval_news_calibration.py --analyze  # seconds: re-score the already-collected answers
+```
+
+Needs `data/raw/chennai_metro_2026-10-11.txt` (the article text, one paragraph per blank-line-separated block). That file is gitignored, so get it from a teammate. Questions are in `data/eval/chennai_metro_qa.json`. Collection writes `backend/eval_news_raw.jsonl` and resumes from it if interrupted; delete that file to start over. It uses its own index folder (`indexes/news_eval/`) and does not touch the demo index.
+
+`data/eval/chennai_metro_manual_labels.json` holds hand-assigned outcomes for one specific set of sampled answers. If you regenerate `eval_news_raw.jsonl`, those labels no longer describe the answers and must be redone (or the file removed, which falls back to the cruder automatic judge).
+
 ## 5. Testing status — read this before assuming there's a test suite
 
 **There is still no automated `pytest`/`unittest` suite.** What "testing" currently means for this project:
@@ -129,7 +140,8 @@ The 6 questions (exactly as used for the recorded results in `eval_results.md`):
 - **No regression protection**: after editing `backend/src/*.py`, re-run at least one `ask` through both `--no-prune` and default (pruned) modes and eyeball the evidence table + confidence panel for sanity (scores in reasonable ranges, no crashes, KEPT/PRUNED assignment looks defensible for the question asked).
 - **Real evaluation set + threshold calibration — done (2026-10-09/11).** A 50-query benchmark (30 in-corpus answerable across 5 entities, 20 out-of-corpus hallucination traps) plus ROC/Youden's J calibration now backs `entropy_scale=0.16` and `confidence_threshold=0.82` (`backend/eval_calibration.py`, `backend/IGP_RAG_Calibration.ipynb`). These are no longer placeholders — they're the frozen, calibrated defaults, and both `cli.py` and `app.py` default to them.
 - **Confidence-gated regeneration — implemented and validated on hardware (2026-10-11).** `--regen` (CLI) / the regeneration toggle (Streamlit) retries once, expanding the context with the next-ranked chunks IGP already scored but pruned out (no new retrieval or scoring pass). Only fires when IGP pruning is on and the answer is flagged Not Confident.
-- **Known, pre-existing generation-quality limitation (not yet fixed): the generator is prompted with a raw string, not Qwen2.5-Instruct's chat template.** This is why it sometimes keeps elaborating past a natural answer (e.g. restating an enumerated list, or appending a plausible-looking but fabricated "visit our website" style sign-off) instead of cleanly stopping — the model's learned "stop here" behavior (`<|im_end|>`) is tied to the ChatML format it was fine-tuned on, and a plain `"Question: ...\nAnswer:"` string doesn't reliably trigger it. `max_new_tokens` and `no_repeat_ngram_size` are partial mitigations, not the real fix (`tokenizer.apply_chat_template()`). Not yet attempted — see `docs/CHANGELOG.md` 2026-10-11 for why it's riskier than it sounds (could shift the just-calibrated entropy/confidence numbers above, requiring re-calibration).
+- **Known, pre-existing generation-quality limitation (not yet fixed): the generator is prompted with a raw string, not Qwen2.5-Instruct's chat template.** This is why it sometimes keeps elaborating past a natural answer (e.g. restating an enumerated list, or appending a plausible-looking but fabricated "visit our website" style sign-off) instead of cleanly stopping — the model's learned "stop here" behavior (`<|im_end|>`) is tied to the ChatML format it was fine-tuned on, and a plain `"Question: ...\nAnswer:"` string doesn't reliably trigger it. `max_new_tokens` and the answer-only no-repeat check in `generator.py` are partial mitigations, not the real fix (`tokenizer.apply_chat_template()`). That fix was attempted and rolled back on 2026-10-11 because it degraded IGP's chunk ranking (see `docs/CHANGELOG.md`).
+- **Do not use `generate()`'s built-in `no_repeat_ngram_size` here.** It counts the prompt too, which stops the model copying names and numbers out of the retrieved context (found and fixed 2026-10-12).
 
 If/when a real `pytest` suite or an evaluation harness gets built, this section is where the run command goes — replace this paragraph rather than appending around it once that exists.
 
