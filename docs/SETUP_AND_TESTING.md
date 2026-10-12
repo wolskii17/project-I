@@ -135,6 +135,17 @@ Each article `<key>` needs `data/raw/<key>.txt` (the article text, one paragraph
 
 `data/eval/<out>_manual_labels.json` holds hand-assigned outcomes for one specific set of sampled answers. If you regenerate the raw file, those labels no longer describe the answers and must be redone (or the file removed, which falls back to the cruder automatic judge).
 
+### Cross-checking the answer judgements
+
+```bash
+python label_review.py export   # writes data/eval/label_review.csv, one row per answer (576 rows)
+# open the CSV in Excel, type a label in `reviewer_label` wherever you disagree with `current_label`, save as CSV
+python label_review.py apply    # copies your corrections into data/eval/eval_news_multi_manual_labels.json
+python eval_news_calibration.py --analyze && python eval_onset_confidence.py --analyze   # inside WSL
+```
+
+The allowed labels and their meanings are at the top of `backend/label_review.py`. The 220 unanswerable-question rows come first; those were judged by hand and are the ones that most need a second reader.
+
 ## 4b-2. Follow-up confidence measures
 
 ```bash
