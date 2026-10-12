@@ -194,7 +194,7 @@ def run_phase1_k_retrieve_sweep(pipeline, total_chunks, k_candidates=None):
 
 
 def run_phase2_k_keep_sweep(pipeline, total_chunks, avg_chunk_words, k_retrieve_val=7, 
-                            k_keep_candidates=None, entropy_scale=0.16, confidence_threshold=0.82):
+                            k_keep_candidates=None, entropy_scale=3.3, confidence_threshold=0.85):
     """
     Phase 2: Evidence context budget sensitivity sweep.
     Evaluates key context budgets [1, 2, 3, 5] pruned from candidate pool.

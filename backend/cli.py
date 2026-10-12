@@ -77,12 +77,12 @@ def ask(
     keep_k: int = typer.Option(3, "--keep-k", "-m", help="Chunks to retain after IGP pruning"),
     no_prune: bool = typer.Option(False, "--no-prune", help="Run baseline without IGP pruning"),
     entropy_scale: float = typer.Option(
-        0.16, "--entropy-scale",
-        help="Normalization scale for token entropy inside the confidence formula. Calibrated to 0.16."
+        3.3, "--entropy-scale",
+        help="Normalization scale for token entropy inside the confidence formula. Tuned to 3.3 on the news evaluation set."
     ),
     confidence_threshold: float = typer.Option(
-        0.82, "--confidence-threshold", "-c",
-        help="Flag LOW CONFIDENCE when the combined score falls below this. Calibrated to 0.82 via ROC/Youden's J."
+        0.85, "--confidence-threshold", "-c",
+        help="Flag Not Confident when the combined score falls below this. Set to 0.85 via ROC/Youden's J on the news calibration split."
     ),
     use_regen: bool = typer.Option(
         False, "--regen",

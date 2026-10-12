@@ -17,11 +17,11 @@ The pipeline processes user queries across five distinct stages:
 [5. Qwen2.5-1.5B Generation & Confidence] ◄─── [4. Information Gain Pruner] ◄─── [3. Dense Retriever]
   - Token Shannon Entropy (H)                    - Single-pass entropy delta         - top_k = 10
   - 2-Sample Consistency (C)                      - Retains top keep_k = 3
-  - Combined Score: 0.5(1 - H/s_e) + 0.5(C)
+  - Combined Score: 0.7(1 - H/2s_e) + 0.3(C), H measured at the start of the answer
          │
-         ├───► If Score >= 0.82 ──► Confident Output
+         ├───► If Score >= 0.85 ──► Confident Output
          │
-         └───► If Score < 0.82 & Regen Enabled ──► Adaptive Regeneration (Expand to k=20, Re-prune to k=3)
+         └───► If Score < 0.85 & Regen Enabled ──► One retry with the next 3 chunks IGP already ranked
 ```
 
 ### Module Breakdown (`src/`)
@@ -44,19 +44,19 @@ All pipeline defaults reflect empirical results from held-out calibration and tw
 | :--- | :--- | :--- | :--- |
 | **$k_{\text{retrieve}}$** | **`10`** | **100% Recall@k** (30/30 ground-truth evidence hits). Fetches 27.8% of index with zero recall loss. | `IGP_RAG_KSweep_1.ipynb` |
 | **$k_{\text{keep}}$** | **`3`** | **Peak confidence separation ($\Delta = 0.0624$)**, lowest predictive entropy ($0.1059$), 70% prompt context compression ($10 \rightarrow 3$). | `k_sweep_results_1.json` |
-| **$\tau$ (Confidence Threshold)** | **`0.82`** | Optimal Youden's J statistic ($J = 0.70$) separating grounded vs. hallucinated outputs. | `eval_calibration_results.json` |
-| **$s_e$ (Entropy Scale)** | **`0.16`** | Calibrated to align 90th percentile answerable entropy with 0.5 baseline confidence. | `eval_calibration_results.json` |
-| **Regen Pool Multiplier** | **`2.0`** | Expands candidate retrieval pool from $10 \rightarrow 20$ chunks for re-pruning on low confidence. | `ARCHITECTURE.md` §8 |
-| **Max New Tokens** | **`60`** | Prevents unprompted step narration / calculation loops while preserving concise factoid generation. | `generator.py` |
+| **$\tau$ (Confidence Threshold)** | **`0.85`** | Youden's J on the calibration split of the four-article news evaluation (2026-10-12). `0.82` belonged to the earlier score. | `eval_onset_results.md` |
+| **$s_e$ (Entropy Scale)** | **`3.3`** | Scale for the answer-start entropy, set so typical scores sit near 0.8. `0.16` belonged to the earlier whole-answer entropy. | `eval_onset_results.md` |
+| **Regen expansion** | **next `keep_k`** | On a flagged answer, appends the next 3 chunks from the IGP ranking already computed. No new retrieval or scoring (the earlier $10 \rightarrow 20$ re-pruning design was replaced 2026-10-11). | `ARCHITECTURE.md` §8 |
+| **Max New Tokens** | **`150`** (60 cut enumeration answers off mid-word) | Prevents unprompted step narration / calculation loops while preserving concise factoid generation. | `generator.py` |
 
 ---
 
 ## 3. Confidence-Gated Adaptive Regeneration Loop
 
 When enabled (`--enable-regen` or checkbox in UI):
-1. **Trigger:** Fires if initial answer confidence falls below $\tau = 0.82$.
-2. **Evidence Expansion:** Broadens candidate retrieval pool from $top\_k = 10$ to $top\_k \times 2 = 20$ candidates.
-3. **Re-Pruning:** IGP re-evaluates all 20 candidates and retains the top $keep\_k = 3$ most informative chunks.
+1. **Trigger:** Fires if initial answer confidence falls below $\tau = 0.85$ and IGP pruning is on.
+2. **Evidence Expansion:** Appends the next $keep\_k = 3$ chunks from the ranking IGP already computed for this question.
+3. **No re-scoring:** No new retrieval and no new pruning pass; the existing ranking is reused.
 4. **Retry & Selection:** Re-generates with expanded evidence. Retains regenerated answer if `score_retry > score_initial`.
 5. **Explainability:** The Streamlit UI displays the initial low-confidence answer alongside its score, followed directly by the regenerated response.
 6. **Hard Cap:** Exactly 1 retry per query (no recursive loops, predictable latency).
@@ -117,7 +117,7 @@ python cli.py ask "What are the specific perks offered by Kinaxis?" --enable-reg
 python cli.py ask "What is the CTC offered by Kinaxis?" --no-prune
 
 # 4. Custom parameter override
-python cli.py ask "What is the CGPA cutoff for TechNova?" --top-k 10 --keep-k 3 --confidence-threshold 0.82 --entropy-scale 0.16
+python cli.py ask "What is the CGPA cutoff for TechNova?" --top-k 10 --keep-k 3 --confidence-threshold 0.85 --entropy-scale 3.3
 
 # 5. Index new documents (.txt, .pdf, .docx)
 python cli.py index --file "path/to/document.pdf"

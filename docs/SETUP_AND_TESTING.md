@@ -81,7 +81,7 @@ python cli.py ask "What is Information Gain Pruning?" --no-prune
 python cli.py ask "What is semantic entropy?" --top-k 8 --keep-k 2
 
 # Tune confidence-flag knobs directly (defaults are the frozen calibrated values, see docs/ARCHITECTURE.md §3)
-python cli.py ask "..." --entropy-scale 0.16 --confidence-threshold 0.82
+python cli.py ask "..." --entropy-scale 3.3 --confidence-threshold 0.85
 
 # Confidence-gated regeneration: retries once with IGP's next-ranked chunks if flagged
 # Not Confident. Requires IGP pruning to be on (ignored with --no-prune).
@@ -121,15 +121,80 @@ The 6 questions (exactly as used for the recorded results in `eval_results.md`):
 5. What day off does Kinaxis give employees every month?
 6. What is the capital of Australia? (out-of-corpus abstention test)
 
+## 4b. Running the news-article evaluation
+
+```bash
+python eval_news_calibration.py            # ~1h45 on the 3050 Ti: 288 questions x baseline and pruned
+python eval_news_calibration.py --analyze  # seconds: re-score the already-collected answers
+
+# the original single-article run
+python eval_news_calibration.py --articles chennai_metro --out eval_news --analyze
+```
+
+Each article `<key>` needs `data/raw/<key>.txt` (the article text, one paragraph per blank-line-separated block) and `data/eval/<key>_qa.json` (the questions). The four keys are `chennai_metro`, `breakfast_scheme`, `cricket_t20i` and `sitharaman_investment`. The text files are gitignored, so get them from a teammate; the source URLs are in each `_qa.json`. Collection writes `backend/<out>_raw.jsonl` and resumes from it if interrupted; delete that file to start over. It uses its own index folder (`indexes/<out>/`) and does not touch the demo index.
+
+`data/eval/<out>_manual_labels.json` holds hand-assigned outcomes for one specific set of sampled answers. If you regenerate the raw file, those labels no longer describe the answers and must be redone (or the file removed, which falls back to the cruder automatic judge).
+
+### Cross-checking the answer judgements
+
+```bash
+python label_review.py export   # writes data/eval/label_review.csv, one row per answer (576 rows)
+# open the CSV in Excel, type a label in `reviewer_label` wherever you disagree with `current_label`, save as CSV
+python label_review.py apply    # copies your corrections into data/eval/eval_news_multi_manual_labels.json
+python eval_news_calibration.py --analyze && python eval_onset_confidence.py --analyze   # inside WSL
+```
+
+The allowed labels and their meanings are at the top of `backend/label_review.py`. The 220 unanswerable-question rows come first; those were judged by hand and are the ones that most need a second reader.
+
+## 4b-2. Follow-up confidence measures
+
+```bash
+python eval_onset_confidence.py            # ~10 min on the 3050 Ti: one forward pass per saved run, then analyse
+python eval_onset_confidence.py --analyze  # seconds: analyse the saved measurements
+```
+
+Runs on top of the four-article results (needs `eval_news_multi_raw.jsonl`, `eval_news_multi_results.json` and the article texts in `data/raw/`). Writes `backend/eval_onset_results.md`. If the four-article run is regenerated, run this again without `--analyze`.
+
+## 4b-3. Out-of-sample check on the synthetic set
+
+```bash
+python eval_synthetic_check.py            # ~20 min on the 3050 Ti: 50 questions x baseline and pruned
+python eval_synthetic_check.py --analyze  # re-analyse the saved runs
+```
+
+Runs the pipeline's default confidence settings on the corpus and questions of `eval_calibration.py`, which played no part in choosing those settings. Writes `backend/eval_synthetic_check_results.md`.
+
+## 4c. Demonstrating pruning live on the news articles
+
+1. `streamlit run app.py`
+2. In the sidebar, expand "Add custom documents", multi-select all 44 files in `data/raw/news_demo_files/` and click "Index uploaded files" (one file per paragraph, so each lands as one clean chunk). For a smaller demo, select only the 14 `chennai_metro_*` files.
+3. Set `top_k` to 10 and `keep_k` to 3.
+4. Ask the same question with IGP pruning off, then on.
+
+Questions where the recorded four-article run (`backend/eval_news_multi_results.json`) showed baseline inventing an answer and pruned declining:
+- Which company manufactured the trains running on the Poonamallee-Vadapalani stretch?
+- Which agency detained Rahul Gandhi?
+- What is the estimated cost of the Godavari-Cauvery river-linking project?
+- By which year is Chennai Metro Phase III expected to be completed?
+- Which contractor built the 3.7-km double-decker section?
+
+A question that works in both conditions: "What is the cost of the Poonamallee-Vadapalani Metro section?" A deliberate limitation to show: "How many coaches does each train on the Poonamallee-Vadapalani stretch have?" got "11 coaches" (taken from "11 stations") in both conditions.
+
+Answers are sampled, so a live run can differ from the recorded one. Rehearse the exact questions beforehand and keep `backend/eval_news_multi_results.md` open as the fallback.
+
 ## 5. Testing status — read this before assuming there's a test suite
 
 **There is still no automated `pytest`/`unittest` suite.** What "testing" currently means for this project:
 
 - **Manual smoke testing via the CLI or Streamlit UI**, per the commands in §4 — the normal way to check a change didn't break the pipeline end-to-end.
 - **No regression protection**: after editing `backend/src/*.py`, re-run at least one `ask` through both `--no-prune` and default (pruned) modes and eyeball the evidence table + confidence panel for sanity (scores in reasonable ranges, no crashes, KEPT/PRUNED assignment looks defensible for the question asked).
-- **Real evaluation set + threshold calibration — done (2026-10-09/11).** A 50-query benchmark (30 in-corpus answerable across 5 entities, 20 out-of-corpus hallucination traps) plus ROC/Youden's J calibration now backs `entropy_scale=0.16` and `confidence_threshold=0.82` (`backend/eval_calibration.py`, `backend/IGP_RAG_Calibration.ipynb`). These are no longer placeholders — they're the frozen, calibrated defaults, and both `cli.py` and `app.py` default to them.
+- **Confidence score changed 2026-10-12.** The entropy in the score is now the answer-start entropy (weight 0.7, scale 3.3, threshold 0.85), tuned on the four-article news set. The 0.16 / 0.82 values in the next bullet belong to the previous score and are no longer the defaults. See `docs/ARCHITECTURE.md` §3.
+- **Last full manual test pass: 2026-10-12, on the RTX 3050 Ti.** (1) The live pipeline reproduced 48 saved evaluation runs exactly, answers and scores. (2) `cli.py ask` ran in default, `--no-prune`, `--regen` and `--groundedness` modes. (3) `app.py` loaded and ran a question under Streamlit's headless `AppTest` with no exceptions. Not covered: the app in a real browser, and uploading the demo files.
+- **A quick regression check after touching `backend/src/`:** `python eval_news_calibration.py --analyze` and `python eval_onset_confidence.py --analyze` must still run, and the first table of `eval_news_multi_results.md` must be unchanged (84 wrong at baseline, 72 pruned).
+- **Real evaluation set + threshold calibration — done (2026-10-09/11).** A 50-query benchmark (30 in-corpus answerable across 5 entities, 20 out-of-corpus hallucination traps) plus ROC/Youden's J calibration now backs `entropy_scale=0.16` and `confidence_threshold=0.82` (`backend/eval_calibration.py`, `backend/IGP_RAG_Calibration.ipynb`). These were the calibrated defaults for the original score until 2026-10-12. `cli.py` and `app.py` now default to 3.3 and 0.85 (see the bullet above).
 - **Confidence-gated regeneration — implemented and validated on hardware (2026-10-11).** `--regen` (CLI) / the regeneration toggle (Streamlit) retries once, expanding the context with the next-ranked chunks IGP already scored but pruned out (no new retrieval or scoring pass). Only fires when IGP pruning is on and the answer is flagged Not Confident.
-- **Known, pre-existing generation-quality limitation (not yet fixed): the generator is prompted with a raw string, not Qwen2.5-Instruct's chat template.** This is why it sometimes keeps elaborating past a natural answer (e.g. restating an enumerated list, or appending a plausible-looking but fabricated "visit our website" style sign-off) instead of cleanly stopping — the model's learned "stop here" behavior (`<|im_end|>`) is tied to the ChatML format it was fine-tuned on, and a plain `"Question: ...\nAnswer:"` string doesn't reliably trigger it. `max_new_tokens` and `no_repeat_ngram_size` are partial mitigations, not the real fix (`tokenizer.apply_chat_template()`). Not yet attempted — see `docs/CHANGELOG.md` 2026-10-11 for why it's riskier than it sounds (could shift the just-calibrated entropy/confidence numbers above, requiring re-calibration).
+- **Known, pre-existing generation-quality limitation (not yet fixed): the generator is prompted with a raw string, not Qwen2.5-Instruct's chat template.** This is why it sometimes keeps elaborating past a natural answer (e.g. restating an enumerated list, or appending a plausible-looking but fabricated "visit our website" style sign-off) instead of cleanly stopping — the model's learned "stop here" behavior (`<|im_end|>`) is tied to the ChatML format it was fine-tuned on, and a plain `"Question: ...\nAnswer:"` string doesn't reliably trigger it. `max_new_tokens` and the answer-only no-repeat check in `generator.py` are partial mitigations, not the real fix (`tokenizer.apply_chat_template()`). That fix was attempted and rolled back on 2026-10-11 because it degraded IGP's chunk ranking (see `docs/CHANGELOG.md`).
+- **Do not use `generate()`'s built-in `no_repeat_ngram_size` here.** It counts the prompt too, which stops the model copying names and numbers out of the retrieved context (found and fixed 2026-10-12).
 
 If/when a real `pytest` suite or an evaluation harness gets built, this section is where the run command goes — replace this paragraph rather than appending around it once that exists.
 
@@ -138,4 +203,4 @@ If/when a real `pytest` suite or an evaluation harness gets built, this section 
 - **Wrong shell**: PowerShell/native Windows will not reliably run this app — see §1. If you see `0xC0000005` or a Python crash with no traceback on import, you're probably not in WSL2.
 - **Venv under `/mnt/c/...`**: don't create the venv on the Windows-mounted path — creation can silently fail or half-succeed. Always `~/fyp-venvs/rag-project`.
 - **No index yet**: `cli.py ask` auto-indexes the sample corpus on first run if no FAISS index is found; `app.py`'s sidebar has an explicit indexing control.
-- **VRAM (4GB, RTX 3050 Ti)**: the generator loads Qwen2.5-1.5B-Instruct in native fp16 (`device_map="cuda"`) as of 2026-10-11 — **not** 4-bit `bitsandbytes` quantization anymore (see `docs/ARCHITECTURE.md` §4.2 for why). Confirmed working on the real 3050Ti, but peak VRAM observed at ~3800MB/4096MB on a small sample corpus — there's only ~300MB of headroom, so a larger corpus or longer generation could OOM. If you see a CUDA OOM, that's the first thing to suspect.
+- **VRAM (4GB, RTX 3050 Ti)**: the generator loads Qwen2.5-1.5B-Instruct in native fp16 (`device_map="cuda"`) as of 2026-10-11 — **not** 4-bit `bitsandbytes` quantization anymore (see `docs/ARCHITECTURE.md` §7 for why). Confirmed working on the real 3050Ti, but peak VRAM observed at ~3800MB/4096MB on a small sample corpus — there's only ~300MB of headroom, so a larger corpus or longer generation could OOM. If you see a CUDA OOM, that's the first thing to suspect.

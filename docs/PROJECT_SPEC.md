@@ -90,12 +90,18 @@ An evaluation set = a list of (question, correct answer) pairs used to check sys
 
 3. **Total target evaluation set size: ~250–350 QA pairs** (public benchmark + custom domain combined).
 
+**Status as of 2026-10-12.** What was actually built differs from the plan above:
+- **Recent-news corpus: built.** Four news articles (three from The Indian Express, one from The Hindu, published 22 September to 11 October 2026), 288 questions: 178 answerable with gold answers and 110 unanswerable. Question sets are in `data/eval/`; the article texts are gitignored in `data/raw/`. The questions and the judgements of the answers were drafted with Claude. The cross-check described above was not done, by the user's decision on 2026-10-12 (see §10).
+- **Synthetic corpus: built by the second teammate.** 50 questions over look-alike job postings and a contradicting memo (`backend/eval_calibration.py`), labelled by answerability only.
+- **SQuAD / TriviaQA: not used.** The model may have seen them in training, which is the confound the news corpus exists to avoid.
+- **Niche Wikipedia filler: not needed.**
+
 ## 6. Tools, libraries, and environment (decisions)
 | Category | Choice |
 |---|---|
 | Language | Python 3.11 |
-| Local LLM | Qwen2.5-1.5B-Instruct (default) or Llama-3.2-1B-Instruct, **4-bit quantized** |
-| Quantization | `bitsandbytes` |
+| Local LLM | Qwen2.5-1.5B-Instruct (default) or Llama-3.2-1B-Instruct |
+| Precision | native `torch.float16` on the GPU (was 4-bit `bitsandbytes` until 2026-10-09) |
 | Embeddings | `sentence-transformers` (`all-MiniLM-L6-v2`) |
 | Vector index | FAISS (`faiss-cpu`) |
 | Data | HuggingFace `datasets` (SQuAD/TriviaQA) |
@@ -134,27 +140,31 @@ No paid cloud resources required for the core project. Total cost target: ₹0. 
 - **"Can Claude generate the entire codebase and debug it?"** Answer: partially. Claude acts as pair-programmer/tutor, not sole author. The student must understand their own code because (a) their viva will ask "why did you choose X" and they must be able to answer, (b) Claude won't be present during live debugging on their machine, (c) they can't defend "novelty" they don't understand.
 - **How likely are errors?** Very likely, and that's normal. Expected friction points: CUDA/VRAM out-of-memory errors (near-certain at least once on 4GB VRAM), `transformers`/`torch`/`bitsandbytes` version mismatches (common first-week issue — see also the Windows DLL-conflict incident in `docs/CHANGELOG.md`, a real-world instance of exactly this), pruning not helping as much as hoped (still a valid, reportable finding, not "failure"), confidence signal not correlating well with correctness initially (expected, needs tuning). Treat these as normal, expected debugging, not signs the project is broken or misconceived.
 
-## 10. Implementation and evaluation status (updated October 2026)
-- **Pipeline code:** All five stages implemented, tested, and running end-to-end via CLI (`backend/cli.py`) and Streamlit web app (`backend/app.py`).
-- **Evaluation set & benchmark corpus:** Fully constructed across multi-entity confusable job postings and out-of-corpus distractors. Total corpus indexed at $N=36$ chunks. 50-query benchmark formulated (30 in-corpus answerable queries across 5 entities + 20 out-of-corpus unanswerable hallucination traps).
-- **Threshold calibration procedure:** Completed (`backend/IGP_RAG_Calibration.ipynb`, `backend/eval_calibration.py`). ROC curve and Youden's J statistic optimization over evaluation splits determined and froze calibrated defaults: `entropy_scale = 0.16` and `confidence_threshold = 0.82`.
-- **Empirical hyperparameter sweep:** Completed (`backend/IGP_RAG_KSweep_1.ipynb`, `backend/IGP_RAG_KSweep_2.ipynb`, `backend/k_sweep_results_1.json`, `backend/k_sweep_results_2.pdf`). Two-phase empirical sweep settled $k_{\text{retrieve}}^* = 10$ (100% retrieval recall) and $k_{\text{keep}}^* = 3$ (maximum confidence separation $\Delta = 0.0624$, lowest predictive entropy $0.1059$, 70% prompt token reduction).
-- **Phase 2 stretch goal (Confidence-gated regeneration):** Fully implemented in `backend/src/pipeline.py` and visualized in `backend/app.py` with sequential poor-response vs regenerated-response UI (see §11 and `docs/ARCHITECTURE.md` §8).
-- **GPU inference optimization:** Switched from 4-bit `bitsandbytes` to native `torch.float16` (`device_map="cuda"`), reducing query latency from $\sim 16.5\text{s}$ to $\sim 1.5\text{--}2.5\text{s}$ per query on T4 GPUs, with `max_new_tokens=60`.
-- **Literature review:** 17 papers documented in `docs/LITERATURE_REVIEW.md`.
-- **Open items remaining:**
-  - Final paper draft and report polish for IEEE Access submission (`IEEE_Access_Paper_Draft.tex`).
-  - `frontend/` (Figma Make scaffold) remains unused in favor of the active Streamlit app (`backend/app.py`).
-  - **Generator prompted as plain text, not via Qwen2.5-Instruct's chat template — attempted and rolled back 2026-10-11.** Causes the model to sometimes ramble past a complete answer instead of stopping cleanly. Switching to `tokenizer.apply_chat_template()` did fix the stopping behavior, but real-hardware testing showed it compresses IGP's next-token entropy signal into a much narrower, less reliable range, producing a measurable regression in IGP's actual chunk-ranking quality (on one test question, 2 of 3 kept chunks became distractors, where the original prompt format keeps all 3 real chunks). Not worth trading a working core novelty for partial relief from a cosmetic rambling issue. Rolled back; left as a documented, deliberately-unfixed limitation. Full detail: `docs/ARCHITECTURE.md` §7, `docs/CHANGELOG.md` 2026-10-11.
-  - **Entropy+consistency confidence signal confirmed, via a corrected calibration run, to score confident fabrications as highly as correct answers** — addressed with a revived, opt-in NLI groundedness check (`backend/src/groundedness.py`, off by default, enable via `--groundedness`), validated on hardware to separate correct from fabricated claims by ~30-70x. Not yet the default — still needs its own calibration pass for `confidence_threshold` under the new weakest-link combination before it's more than a diagnostic tool. Full detail: `docs/ARCHITECTURE.md` §10, `docs/CHANGELOG.md` 2026-10-11.
+## 10. Implementation and evaluation status (updated 2026-10-12)
+- **Pipeline code:** all five stages run end-to-end via CLI (`backend/cli.py`) and Streamlit (`backend/app.py`). Native fp16 generation on the RTX 3050 Ti, `max_new_tokens=150`.
+- **Main evaluation (news articles, 288 questions, baseline vs pruned):** done. Pruning cut wrong answers from 84 to 72, invented answers on unanswerable questions from 64 to 51 (p = 0.036), with accuracy on answerable questions unchanged and 70% less context.
+- **Confidence signal:** revised on 2026-10-12. The entropy is now measured at the start of the answer (weight 0.7, scale 3.3) and combined with consistency (weight 0.3); threshold 0.85 from the calibration split. It rises slightly under pruning (0.781 to 0.788; flag rate 67% to 59%) where the original score fell, and it is still a weak detector of wrong answers (AUC 0.61). Settings were tuned on the news set. Full detail: `docs/ARCHITECTURE.md` §3 and §7.
+- **Core hypothesis (§4 point 4):** supported only weakly. The direct effect of pruning on answer quality is the stronger result, and is what the report leads with.
+- **Secondary evaluation (50-question synthetic set):** the original calibration (0.16 / 0.82, for the original score) was re-confirmed after a generator bug fix; the revised score was checked on it out of sample (0.763 to 0.774, flag rate 74% to 62%, AUC 0.92 for answerable vs unanswerable).
+- **Empirical hyperparameter sweep:** done by the second teammate, `k_retrieve = 10`, `k_keep = 3` (`backend/IGP_RAG_KSweep_*.ipynb`). Its confidence figures were produced with the original score.
+- **Phase 2 stretch goal (confidence-gated regeneration):** implemented, optional, off in all reported results (§11).
+- **Groundedness check:** tried twice, dropped from the reported method. Code remains, off by default.
+- **Literature review:** 17 papers in `docs/LITERATURE_REVIEW.md`.
+- **Open items:**
+  - The hand labels for 220 unanswerable-question answers and the question sets were made by one reader with AI assistance. The user decided on 2026-10-12 not to cross-check them; this is stated as a limitation in the report.
+  - Reliability diagram and Expected Calibration Error (planned in `docs/ARCHITECTURE.md` §3, not produced).
+  - Section 4.6 of the report (individual contribution), and page numbers in its contents list.
+  - IEEE Access paper draft (`report/IEEE_Access_Paper_Draft.tex`), not reviewed against these results.
+  - Known generation-quality limits left as documented: the model often rambles past a complete answer (a chat-template fix was tried and rolled back because it weakened IGP's ranking), and a quarter of answers hit the token limit.
+  - `frontend/` (Figma Make scaffold) remains unused in favour of the Streamlit app.
 
 ## 11. Phase 2 stretch goal — confidence-gated regeneration (Completed, October 2026)
 The confidence-gated regeneration loop suggested by the guide has been successfully implemented and integrated:
 
-1. **Trigger Condition:** Evaluated against the frozen, calibrated threshold: `combined_score < 0.82`.
+1. **Trigger Condition:** Evaluated against the confidence threshold: `combined_score < 0.85` (0.82 before the 2026-10-12 change of confidence score, see `docs/ARCHITECTURE.md` §3).
 2. **Mechanism (Differentiated from HAARAG):**
    - **Internal Uncertainty Trigger:** Fired exclusively by the model's internal token entropy and 2-sample consistency check, not external surface-level cosine similarity.
-   - **IGP-Driven Evidence Expansion:** On retry, the candidate retrieval pool widens ($top\_k \times 2 = 20$), and Information Gain Pruning re-evaluates all candidates to select the top $keep\_k = 3$ highest utility chunks.
+   - **IGP-Driven Evidence Expansion:** On retry, the next $keep\_k = 3$ chunks from the ranking IGP already computed are appended to the kept context. No new retrieval and no new scoring pass (corrected 2026-10-11 from an earlier version that widened retrieval to 20 and re-pruned).
    - **Strict Bound:** Exactly 1 retry per query. No unbounded recursive generation loops.
    - **Score Comparison:** The regenerated answer is retained if `combined_score_{\text{retry}} > combined_score_{\text{initial}}`.
 3. **Streamlit UI & Explainability:** Displays the initial poor response with its low-confidence badge followed directly by the regenerated response, making the before-and-after effect transparent.
