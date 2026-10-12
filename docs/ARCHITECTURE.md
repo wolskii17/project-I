@@ -195,6 +195,8 @@ As scoped in `docs/PROJECT_SPEC.md` §11, the regeneration loop operates as a co
 3. **UI / Explainability Surface:** `Pipeline.run()` preserves `initial_answer`, `initial_score`, `initial_flag`, `regenerated_answer`, and `regenerated_score`. The Streamlit UI displays the poor initial response alongside the low-confidence badge that triggered the loop, directly followed by the regenerated response.
 4. **Why this shape:** reusing the already-computed IGP ranking (rather than re-retrieving and re-scoring a wider pool) keeps the retry cheap and keeps the "no new work, just surfacing what IGP already ranked" framing intact for the HAARAG-differentiation argument — see `docs/PROJECT_SPEC.md` §11 point 3. The empirical k-sweep (§9 below) also found 100% retrieval recall at `k_retrieve=10` on the calibration corpus, so widening retrieval on retry would have bought little in practice anyway.
 
+**Kept as a single retry (user's decision, 2026-10-12).** A multi-round version was built the same day and the user rejected it after trying it; see §12. Checked live on the React page that day: of four questions, one needed no retry, one retry was rejected, and two were accepted, with the page showing the six chunks the accepted answer was written from. One limit to keep in mind when demonstrating it: the retry is chosen by the confidence score, which is a weak signal, so it can replace a correct refusal with a confident wrong answer. That was seen on "How many coaches does each train on the Poonamallee-Vadapalani stretch have?", where the retry answered "11 coaches" from "11 stations".
+
 ## 9. Empirical Hyperparameter Tuning ($k_{\text{retrieve}}$ and $k_{\text{keep}}$)
 Settling on $k$ follows a two-stage empirical sweep bounded by the corpus size $N$:
 
@@ -260,3 +262,30 @@ A second way to use the pipeline, next to the CLI and the Streamlit app. It chan
 **Sized for a projector (2026-10-12, after the user's first try).** The conversation column now uses nearly the full width beside the rail (up to 1680px for a comparison, 980px for a single answer), and all text is set through four sizes defined once in `frontend/src/index.css` (`--text-body`, `--text-meta`, `--text-small`, `--text-label`). Each is a CSS `clamp(smallest, share of window width, largest)`, so text grows with the window: answers are 15px on a 1366px laptop screen and about 18px at 1920px. To change the size of everything, edit those four lines. Answers are shown whole up to 700 characters before "Show more" (was 420).
 
 **Not done.** No automated tests for the page or the API. Not tried on a phone. Answers arrive whole, not streamed token by token.
+
+## 12. Tried on 2026-10-12 and not adopted: a regeneration loop, and an entropy-chosen chunk count
+Two changes to how much evidence the generator gets were built, tested and dropped on one day. **Neither is in the code on `main`.** The pipeline is as §1 to §8 describe: IGP pruning keeps a fixed 3 chunks, and regeneration is the single optional retry of §8. This section exists so the same ideas are not tried again without new information. It is not in the project report, by the user's decision.
+
+Both live only on local branches in the first teammate's clone, not on the shared repository: `regen-loop` (the loop) and `adaptive-chunks` (the chunk count, with its evaluation script, raw answers, labels and full result tables in `backend/eval_adaptive_results.md`).
+
+**1. A multi-round regeneration loop.** Asked for by the user in place of the single retry: when a pruned answer is flagged, add the next IGP-ranked chunk and answer again, round by round, stop when the confidence score does not rise, keep the best round. It worked mechanically and was shown live on the React page. **The user tried it and rejected it** ("the regeneration results were not good"). It was not evaluated on a question set. In the assistant's test of eleven questions, the same question stopped at round 2, round 0 and round 2 on three runs, because 30% of the score is the agreement between two sampled answers and changes from run to run; and once the loop replaced a correct refusal with a confident wrong answer.
+
+**2. An entropy-chosen chunk count.** Instead of always keeping 3 chunks: add chunks in IGP order while the answer-start entropy (§3) keeps falling, stop when it rises, then answer once. No tuned parameters. Evaluated on the same 288 news questions as §7, with the same retrieval, ranking, sampling seeds and judge. A second version that never keeps fewer than 3 chunks was added after looking at the entropy curves and before generating answers.
+
+| | Baseline (all 10 chunks) | Pruned, fixed 3 | Entropy-chosen count | Entropy-chosen, at least 3 |
+|---|---|---|---|---|
+| Answerable questions correct (of 178) | 165 | 165 | 154 | 165 |
+| Unanswerable: correctly declined (of 110) | 39 | 51 | 52 | 49 |
+| **Total wrong answers (of 288)** | **84** | **72** | **82** | **74** |
+| Paragraph holding the answer kept | 99% | 95% | 87% | 97% |
+| Chunks kept (mean) | 10 | 3 | 2.31 | 4.04 |
+| Words of context | 671 | 198 | 153 | 269 |
+
+- The plain rule was worse than the fixed 3: on answerable questions it fixed 3 and broke 14 (exact McNemar p = 0.013). It usually stopped at 1 or 2 chunks and dropped the paragraph holding the answer for 15 more questions.
+- The at-least-3 version matched the fixed 3 within noise (8 fixed, 10 broken, p = 0.8) while reading a third more context.
+- The automatic judge alone, with no hand labels for any condition, gave the same order (59, 70 and 62 wrong).
+- **Why it fails:** the mean entropy is 4.07 with no evidence and 1.69 with the top chunk, then stays between 1.61 and 1.73 for 2 to 10 chunks. After the first chunk the curve is flat, so a rule that watches whether it ticks up or down is deciding on noise. The *level* of the entropy does separate answerable from unanswerable questions (about 1.3 against 2.2 at every size), which is why it has some use in the confidence score; its *change* as chunks are added does not say how many are needed.
+- The confidence score went up under both versions (0.788 to 0.816 and 0.808) while the answers got worse or stayed the same, because the rule picks evidence by the entropy the score is built from. A concrete case of why that score cannot stand in for answer quality.
+- Judging caveat: 152 answers to unanswerable questions were labelled by the AI assistant, single reader, not blind to condition, not cross-checked.
+
+**What this leaves settled.** `keep_k = 3` stays, now supported from a second direction besides the k-sweep of §9. Regeneration stays the single optional retry of §8, off by default and off in all reported results.

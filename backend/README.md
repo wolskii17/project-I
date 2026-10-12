@@ -53,7 +53,7 @@ All pipeline defaults reflect empirical results from held-out calibration and tw
 
 ## 3. Confidence-Gated Adaptive Regeneration Loop
 
-When enabled (`--enable-regen` or checkbox in UI):
+When enabled (`--regen` or the switch in either UI):
 1. **Trigger:** Fires if initial answer confidence falls below $\tau = 0.85$ and IGP pruning is on.
 2. **Evidence Expansion:** Appends the next $keep\_k = 3$ chunks from the ranking IGP already computed for this question.
 3. **No re-scoring:** No new retrieval and no new pruning pass; the existing ranking is reused.
@@ -111,7 +111,7 @@ Ask questions directly from your terminal:
 python cli.py ask "What is the CTC offered by Kinaxis?"
 
 # 2. Run with Confidence-Gated Adaptive Regeneration enabled
-python cli.py ask "What are the specific perks offered by Kinaxis?" --enable-regen
+python cli.py ask "What are the specific perks offered by Kinaxis?" --regen
 
 # 3. Run naive RAG baseline without pruning
 python cli.py ask "What is the CTC offered by Kinaxis?" --no-prune

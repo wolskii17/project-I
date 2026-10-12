@@ -150,6 +150,7 @@ No paid cloud resources required for the core project. Total cost target: ₹0. 
 - **Phase 2 stretch goal (confidence-gated regeneration):** implemented, optional, off in all reported results (§11).
 - **Groundedness check:** tried twice, dropped from the reported method. Code remains, off by default.
 - **Literature review:** 17 papers in `docs/LITERATURE_REVIEW.md`.
+- **Tried on 2026-10-12 and dropped, not in the report:** a multi-round regeneration loop (the user tried it and rejected it) and choosing the number of chunks per question by entropy (82 and 74 wrong answers for its two versions against 72 for the fixed 3). `keep_k = 3` and the single optional retry stay. Record: `docs/ARCHITECTURE.md` §12.
 - **Open items:**
   - The hand labels for 220 unanswerable-question answers and the question sets were made by one reader with AI assistance. The user decided on 2026-10-12 not to cross-check them; this is stated as a limitation in the report.
   - Reliability diagram and Expected Calibration Error (planned in `docs/ARCHITECTURE.md` §3, not produced).

@@ -1,79 +1,72 @@
 # Session Handoff
 
-**If you are a new Claude instance picking this up: read `CLAUDE.md` at the repo root first.** It is the primary reference and links to `docs/PROJECT_SPEC.md` (what and why), `docs/ARCHITECTURE.md` (how: confidence score in §3, implementation status and results in §7), `docs/CHANGELOG.md` (dated log) and `docs/SETUP_AND_TESTING.md` (how to run things). This file is *not* authoritative. It is a disposable per-session note rewritten at the end of each session. If anything here conflicts with `docs/`, trust `docs/`.
+**If you are a new Claude instance picking this up: read `CLAUDE.md` at the repo root first.** It is the primary reference and links to `docs/PROJECT_SPEC.md` (what and why), `docs/ARCHITECTURE.md` (how), `docs/CHANGELOG.md` (dated log) and `docs/SETUP_AND_TESTING.md` (how to run things). This file is *not* authoritative. It is a disposable note rewritten at the end of each session. If anything here conflicts with `docs/`, trust `docs/`.
 
-This file's only job: say what happened last session and what to do next.
+This file's job: say where the project stands and what is left to do.
 
 ---
 
-## Two unmerged branches exist (note added 2026-10-12, evening) — read before working on `main`
+## Where things stand (end of 2026-10-12)
 
-- **`adaptive-chunks`: an experiment awaiting the user's review. The full context is in `PROJECT_HANDOFF.md` and `CLAUDE.md` ON THAT BRANCH (`git checkout adaptive-chunks`).** The user asked to try choosing the number of chunks per question by entropy instead of always keeping 3. It was built and evaluated on the 288 news questions and did not help (82 and 74 wrong answers for its two versions, against 72 for fixed-3 pruning). The user asked that nothing be merged or put in the report until they have checked the results.
-- **`regen-loop`: abandoned.** A multi-round regeneration loop the user asked for, tried, and rejected ("the regeneration results were not good"). Kept for the record only.
-- `main` itself is unchanged by either: it has the React frontend, fixed-3 pruning, and the single optional retry.
+- **Everything is on `main` and pushed** to the shared repository (`github.com/Kailash-Murali/project-I`, remote name `teammate`). The working tree is clean.
+- **The system is complete and runs three ways:** the CLI (`backend/cli.py`), the Streamlit app (`backend/app.py`), and the React page (`frontend/`, through `backend/api.py`). The user tried the React page, approved its style, and had it widened and its text enlarged for a projector.
+- **The method is fixed:** retrieve 10 chunks, IGP pruning keeps 3, generate, score confidence. An optional single retry exists and is off by default and off in every reported result.
+- **The result the project rests on** (288 questions over four news articles published after the model's training cutoff):
 
-## Update, later on 2026-10-12 (read this before the section below)
+  | | Baseline | Pruned |
+  |---|---|---|
+  | Answerable questions correct (of 178) | 165 | 165 |
+  | Unanswerable: correctly declined (of 110) | 39 | 51 |
+  | Unanswerable: invented an answer | 64 | 51 |
+  | Total wrong answers (of 288) | 84 | 72 |
+  | Words of context given to the generator | 671 | 198 |
 
-- **`news-eval-calibration` is merged into `main`.** The line below saying it is not merged is out of date. Nothing has been pushed to the `teammate` remote.
-- **`frontend-api` is merged into `main`** (the user approved the frontend). It connects Kailash's React design in `frontend/` to the pipeline through a new `backend/api.py`. Run steps: `docs/SETUP_AND_TESTING.md` section 4. Design notes: `docs/ARCHITECTURE.md` section 11.
-- **The user tried the frontend and said the style is good and should be kept.** They asked for it to use the empty side space and be easier to read on a projector; the column was widened and the text now scales with the window. They then approved it ("frontend is all good").
-- **Push to the `teammate` remote: the user said to wait.**
-- **`data/raw/` is still gitignored.** The user asked why. A commit that added the article texts was stopped by the permission system, so it was backed out. The GitHub repo appears to be private, which weakens the copyright reason for ignoring them. The user asked what the consequences would be and was told there are none in practice for a private repo. They have not yet said yes, so the files are still not committed.
-- **Stale thresholds in the docs were corrected** (0.67 and 0.82 where the code uses 0.85).
-- **The project report does not mention the frontend yet.**
-- The index in `indexes/` is the 6-chunk Kinaxis demo corpus. The news files were indexed during testing and the original index was put back afterwards.
+  The drop in invented answers is statistically significant (p = 0.036). The confidence score rises only slightly under pruning and is a weak detector of wrong answers; the docs and the report say so.
 
-## State as of end of session, 2026-10-12
+## Settled, do not reopen without new information
 
-**Everything from this session is on the branch `news-eval-calibration`, not yet merged to `main`.** `main` is still at the 2026-10-11 state and still has the generator bug described below. The user needs to read the diff and merge.
+- Novelty claim, base papers, dataset sources (see `CLAUDE.md`).
+- Groundedness is dropped from the reported method. No more confidence-signal variants, evaluation sets or threshold searches. The 50-question synthetic set is not to be relabelled. The hand labels will not be cross-checked.
+- **Regeneration stays a single optional retry.** A multi-round loop was built on 2026-10-12 at the user's request, tried by the user, and rejected.
+- **`keep_k` stays 3.** Choosing the chunk count per question by entropy was built and evaluated on 2026-10-12 and did not help (82 and 74 wrong answers for its two versions, against 72).
+- **Neither of those two experiments goes in the project report** (the user's decision). They are recorded in `docs/ARCHITECTURE.md` §12 only. Their code is on the local branches `regen-loop` and `adaptive-chunks`, which were not pushed.
+- The CLI and both web interfaces label the entropy reading "Entropy", not "answer-start entropy".
+- Ask before starting long GPU runs.
 
-### The result the project now rests on
-On 288 hand-written questions over four news articles published after the model's training cutoff, each run without and with IGP pruning:
+## What is left to do
 
-| | Baseline | Pruned |
-|---|---|---|
-| Answerable questions correct (of 178) | 165 | 165 |
-| Unanswerable: correctly declined (of 110) | 39 | 51 |
-| Unanswerable: invented an answer (of 110) | 64 | 51 |
-| Total wrong answers (of 288) | 84 | 72 |
-| Words of context given to the generator | 671 | 198 |
-| Confidence score (current version), mean | 0.781 | 0.788 |
-| Share flagged Not Confident, held-out questions | 67% | 59% |
+### The report (`presentation/generate_report.py`, which builds `Project_Report_Chapters1-4.docx`)
+1. **Section 4.6, Individual Contribution, is still a bracketed placeholder.** Each student has to write it in their own words. It is graded individually.
+2. **The declaration date is still `[Date]`.**
+3. **Page numbers** in the contents list and the list of tables are estimates; fix them in Word after the last regeneration.
+4. **There is no concluding chapter.** The script builds Chapters 1 to 4 and the references, and Section 1.6 still calls Chapter 4 "new to this review". Check the college guidelines for what the final submission needs (conclusion and future work, appendices). The guidelines PDF is not in the repo.
+5. **The React frontend is not mentioned in the report.** Section 4.1 describes the CLI and Streamlit app only. Decide whether to add a paragraph and a screenshot.
+6. **Reliability diagram and Expected Calibration Error** were planned (`docs/ARCHITECTURE.md` §3) and never produced; the report lists this as a limitation. They can be computed from the saved runs without the GPU if wanted.
+7. After any of these: regenerate the `.docx` (run `generate_report.py` from the WSL venv) and commit.
 
-The drop in invented answers is statistically significant (p = 0.036). The rise in the confidence score is small and borderline (t = +1.8).
+### The paper
+8. **`report/IEEE_Access_Paper_Draft.tex` is out of date.** It still reports a six-question pilot and has unfilled placeholders where the final results go. It has not been checked against the news evaluation.
 
-### What happened this session, in order
-1. **Built the news evaluation** the spec always called for. Four articles, question sets in `data/eval/*_qa.json`, article texts in `data/raw/` (gitignored), script `backend/eval_news_calibration.py`.
-2. **Found and fixed a generator bug.** `no_repeat_ngram_size=3` (added 2026-10-11) also applied to the prompt, so the model could not copy names, dates or numbers from its evidence. Fixed in `backend/src/generator.py`. Several 2026-10-11 conclusions were artefacts of it: the re-calibration collapsing to AUC 0.40, and "fabrications score highest of any group". Re-running the old 50-question calibration with the fix gave AUC 0.68, close to the teammate's original 0.71.
-3. **Found that the original confidence score (mean token entropy over the answer + consistency) does not work.** It was near chance at telling right from wrong (AUC 0.57) and fell under pruning. Groundedness, first-few-token entropy and a trained probe did not fix it.
-4. **Replaced the entropy in the score**, at the user's direction, with entropy at the start of the answer. Current formula: `0.7 * normalised(answer-start entropy) + 0.3 * consistency`, entropy scale 3.3, threshold 0.85. It rises slightly under pruning and tracks correctness a little better (AUC 0.61). The weight and prompt wording were tuned on the evaluation set itself, at the user's request ("find the perfect weights"), and the docs record that plainly.
-5. **Checked the new score out of sample** on the 50-question synthetic set (`backend/eval_synthetic_check.py`): 0.763 to 0.774 under pruning, flag rate 74% to 62%, AUC 0.92 for answerable versus unanswerable.
-6. **Ran a test pass on the real GPU**: the live pipeline reproduced 48 saved runs exactly; the CLI ran in four modes; the Streamlit app loaded and ran a question headlessly with no exceptions.
-7. **Updated every document**, including the report (`presentation/generate_report.py`, `.docx` regenerated) and both READMEs.
+### The demo and the viva
+9. **Decide which interface to show:** the React page or the Streamlit app. Both work.
+10. **Rehearse the exact questions.** Answers are sampled, so a live run can differ from the recorded one; in testing, one comparison went the opposite way to the evaluation. Question pairs are in `docs/SETUP_AND_TESTING.md` §4c. Keep `backend/eval_news_multi_results.md` open as the fallback.
+11. **If the retry is shown,** pick the example beforehand. It can replace a correct refusal with a confident wrong answer (seen on the "how many coaches" question).
+12. **Be ready to explain the code.** For the frontend path: `backend/api.py`, then `frontend/src/store.tsx`. For the method: `backend/src/pruner.py` and `backend/src/generator.py`, with `docs/ARCHITECTURE.md` §2, §3 and §7.
 
-### Decisions the user made this session (do not reopen without new information)
-- The existing 50-question synthetic set is **not** to be relabelled.
-- Groundedness is **dropped** from the reported method. The code stays, off by default.
-- The CLI and Streamlit app must **not** say "answer-start entropy". The on-screen label is "Predictive Token Entropy" / "Entropy". Code comments and docs do say what it is.
-- The entropy scale was raised from 1.66 to 3.3 purely so scores read near 0.8.
-- The hand labels will **not** be cross-checked. The user judged it not worth the time (2026-10-12). `backend/label_review.py` and `data/eval/label_review.csv` exist if that changes. Do not raise it again unprompted.
-- **No more** confidence-signal variants, evaluation sets or threshold searches. The user wants "decent results" to demonstrate, and said the examiner will not inspect the code.
-- The user stopped an unrequested GPU run mid-session. Ask before starting long runs.
+### The second teammate
+13. **Kailash needs to pull `main`.** The React page needs Node.js 22 on Windows and `npm install` in `frontend/`.
+14. **Kailash needs the article texts.** `data/raw/` is still gitignored, so the four `.txt` files and `news_demo_files/` have to be sent to him separately. The user asked whether committing them has consequences and was told there are none in practice for a private repo, but has not said to commit them. If they say yes: remove the two `data/raw` lines from `.gitignore`, commit, push, and update the docs that say the texts are ignored.
+15. **`TEAMMATE_HANDOFF_PROMPT.md`:** the status block at its top is current; the body below it is still the August snapshot. Regenerate it fully if it is going to be used.
 
-## What has NOT been done
-- **Merge** `news-eval-calibration` into `main`, and **push** to the `teammate` remote. Both are the user's call.
-- **The hand labels are single-reader and will stay that way.** Claude read and labelled all 220 answers to unanswerable questions (`data/eval/eval_news_multi_manual_labels.json`) and drafted all 288 questions. The user decided not to cross-check them. The report states that they have not been independently checked.
-- **Kailash needs the article texts.** `data/raw/` is gitignored, so the four `.txt` files and `news_demo_files/` must be sent to him separately. The source URLs are in each `_qa.json`.
-- **Report loose ends:** Section 4.6 (individual contribution) is still a placeholder; page numbers in the contents list and list of tables are estimates; the report discloses AI assistance with questions and labels, which the students may want to reword after cross-checking.
-- **Reliability diagram and Expected Calibration Error**, planned in `docs/ARCHITECTURE.md` §3, never produced.
-- **Older result files are out of date.** `eval_calibration_results.*`, `k_sweep_results_*` and `eval_results.*` were produced with the previous confidence score. Their scripts now use the new defaults but have not been re-run.
-- **Streamlit in a real browser** and uploading the 44 demo files were not tested, only the headless run.
-- **`TEAMMATE_HANDOFF_PROMPT.md`** has a current status block at the top, but its body is still the August snapshot. Regenerate it fully if it is going to be used.
-- **IEEE Access draft** (`report/`), not reviewed against these results.
+### Housekeeping, optional
+16. **Older result files were produced with the previous confidence score** and not re-run: `eval_calibration_results.*`, `k_sweep_results_*`, `eval_results.*`. Their scripts use the new defaults. Re-running needs the GPU; ask first.
+17. **No automated test suite.** Testing is manual, as described in `docs/SETUP_AND_TESTING.md` §5.
+18. **Local branches that can be deleted when no longer wanted:** `regen-loop`, `adaptive-chunks` (the two dropped experiments), `frontend-api`, `regen-evidence-display`, `news-eval-calibration` (all merged), and the older `chat-template-fix`, `groundedness-check`, `pre-groundedness-backup`.
+19. **The index in `indexes/`** currently holds the 44 news paragraphs (the user indexed them while testing the page). The Kinaxis demo corpus can be restored with `python setup_demo_corpus.py` in `backend/`.
 
 ## Natural next steps (offer, don't assume)
-1. Walk the user through the branch diff (especially `backend/src/generator.py`) so they can defend it, then merge.
-2. Rehearse the live demo with the question pairs in `docs/SETUP_AND_TESTING.md` §4c. The confidence score is higher under pruning on only about 6 questions in 10, so choose what is shown.
-3. Write Section 4.6 of the report and fix its page numbers in Word.
+1. Write Section 4.6 and sort out the report's missing parts (items 1 to 5).
+2. Rehearse the demo (items 9 to 11).
+3. Get Kailash set up (items 13 and 14).
 
 Ask which the user wants to do.

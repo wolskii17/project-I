@@ -165,7 +165,7 @@ Ask a question, attach documents to index them, and switch between **Compare**, 
 python cli.py ask "What is the CTC offered by Kinaxis?"
 
 # Query with Confidence-Gated Regeneration enabled
-python cli.py ask "What are the specific perks offered by Kinaxis?" --enable-regen
+python cli.py ask "What are the specific perks offered by Kinaxis?" --regen
 
 # Query naive baseline without pruning
 python cli.py ask "What is the CTC offered by Kinaxis?" --no-prune
