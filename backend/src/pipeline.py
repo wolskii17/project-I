@@ -107,6 +107,7 @@ class Pipeline:
                 "use_pruning": use_pruning,
                 "regen_fired": False,
                 "regen_attempted": False,
+                "regen_added": [],
                 "initial_answer": "No relevant documents found in index.",
                 "initial_score": 0.0,
                 "initial_flag": "Not Confident — no evidence",
@@ -162,11 +163,13 @@ class Pipeline:
         # retry mechanistically tied to Paper A's generator-utility scoring instead of being a
         # generic "try again with more stuff" loop (docs/ARCHITECTURE.md §8).
         regen_result = None
+        regen_added = []  # the chunks a retry added to the context, for display
         if use_regen and use_pruning and gen_result["is_low_confidence"]:
             remaining_records = scored_records[keep_k:]
             if remaining_records:
                 next_batch = [r["chunk"] for r in remaining_records[:keep_k]]
                 expanded_context = pruned_chunks + next_batch
+                regen_added = next_batch
 
                 regen_result = generate_with_confidence(
                     question=question,
@@ -206,6 +209,9 @@ class Pipeline:
             "use_pruning": use_pruning,
             "regen_fired": regen_fired,
             "regen_attempted": regen_result is not None,
+            # Chunks the retry added on top of `pruned`. The final answer was written from
+            # them only if regen_fired is True; otherwise they were tried and set aside.
+            "regen_added": regen_added,
             "initial_answer": gen_result["answer"],
             "initial_score": gen_result["combined_score"],
             "initial_flag": gen_result["flag"],

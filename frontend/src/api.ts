@@ -5,7 +5,8 @@ export type Evidence = {
   rank: number // position in the retrieval result, 1 = most similar to the question
   text: string
   score: number // information gain when pruning is on, cosine similarity when it is off
-  kept: boolean // true if this chunk was sent to the generator
+  kept: boolean // true if pruning kept this chunk for the first answer
+  added?: boolean // true if an accepted retry added this chunk (absent in older saved chats)
 }
 
 export type Confidence = {
@@ -20,6 +21,7 @@ export type Confidence = {
 
 export type Regen = {
   accepted: boolean
+  tried_count?: number // how many chunks the retry added to the context
   initial_answer: string
   initial_score: number
   retry_answer: string
@@ -35,8 +37,9 @@ export type AskResult = {
   confidence: Confidence
   evidence: Evidence[]
   retrieved_count: number
-  kept_count: number
-  context_words: number
+  kept_count: number // chunks pruning kept
+  added_count?: number // chunks an accepted retry added on top of those
+  context_words: number // words in the chunks the shown answer was written from
   regen: Regen | null
   seconds: number
 }

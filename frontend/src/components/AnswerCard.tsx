@@ -40,7 +40,7 @@ export default function AnswerCard({
         <div className="flex items-center justify-between gap-2 text-label font-semibold uppercase tracking-wide text-accent">
           <span>{result.use_pruning ? "IGP pruned" : "Baseline"}</span>
           <span className="font-medium normal-case tracking-normal text-black/50">
-            {result.kept_count} of {result.retrieved_count} chunks · {result.context_words} words · {result.seconds}s
+            {result.kept_count + (result.added_count ?? 0)} of {result.retrieved_count} chunks · {result.context_words} words · {result.seconds}s
           </span>
         </div>
         <p className="mt-2 whitespace-pre-wrap text-body leading-relaxed">{visible}</p>
@@ -109,9 +109,9 @@ function RegenNote({ result }: { result: AskResult }) {
   const r = result.regen!
   return (
     <div className="mx-4 mb-3 rounded-lg 2xl:mx-5 bg-neutral-100 px-3 py-2 text-small leading-snug text-black/70">
-      <span className="font-medium text-black/85">Retry {r.accepted ? "accepted" : "not accepted"}.</span> First answer scored{" "}
-      {r.initial_score.toFixed(2)}, retry with more chunks scored {r.retry_score.toFixed(2)}.{" "}
-      {r.accepted ? "The retry is shown above." : "The first answer is shown above."}
+      <span className="font-medium text-black/85">Retry {r.accepted ? "accepted" : "not accepted"}.</span> The first answer, from{" "}
+      {result.kept_count} chunks, scored {r.initial_score.toFixed(2)}. The retry added the next {r.tried_count ?? "few"} chunks and scored{" "}
+      {r.retry_score.toFixed(2)}. {r.accepted ? "The retry is shown above." : "The first answer is shown above."}
     </div>
   )
 }
@@ -121,7 +121,11 @@ function RegenNote({ result }: { result: AskResult }) {
 function EvidenceList({ result, open, onToggle }: { result: AskResult; open: boolean; onToggle: () => void }) {
   const pruning = result.use_pruning
   const rows: Evidence[] = pruning ? [...result.evidence].sort((a, b) => b.score - a.score) : result.evidence
-  const prunedCount = result.retrieved_count - result.kept_count
+  const addedCount = result.added_count ?? 0
+  const prunedCount = result.retrieved_count - result.kept_count - addedCount
+  const summary = addedCount
+    ? `${result.kept_count} kept, ${addedCount} added by the retry, ${prunedCount} pruned`
+    : `${result.kept_count} kept, ${prunedCount} pruned`
 
   return (
     <div className="border-t border-black/8">
@@ -133,7 +137,7 @@ function EvidenceList({ result, open, onToggle }: { result: AskResult; open: boo
         <ChevronIcon className={`transition-transform ${open ? "rotate-90" : ""}`} />
         Evidence
         <span className="font-normal text-black/45">
-          {pruning ? `${result.kept_count} kept, ${prunedCount} pruned` : `all ${result.retrieved_count} retrieved chunks sent`}
+          {pruning ? summary : `all ${result.retrieved_count} retrieved chunks sent`}
         </span>
       </button>
       {open && (
@@ -149,7 +153,10 @@ function EvidenceList({ result, open, onToggle }: { result: AskResult; open: boo
 
 function EvidenceRow({ evidence, pruning }: { evidence: Evidence; pruning: boolean }) {
   const [open, setOpen] = useState(false)
-  const dropped = pruning && !evidence.kept
+  const added = pruning && !evidence.kept && !!evidence.added
+  const dropped = pruning && !evidence.kept && !added
+  // Kept: solid tint. Added by the retry: outlined, so the two groups can be told apart.
+  const pill = dropped ? "bg-neutral-100 text-neutral-500" : added ? "bg-white text-accent ring-1 ring-inset ring-accent/40" : "bg-accent/10 text-accent"
   const score = `${pruning && evidence.score > 0 ? "+" : ""}${evidence.score.toFixed(3)}`
 
   return (
@@ -157,10 +164,10 @@ function EvidenceRow({ evidence, pruning }: { evidence: Evidence; pruning: boole
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-start gap-2.5 py-2 text-left">
         <span
           className={`mt-0.5 w-[5.6em] shrink-0 rounded px-1.5 py-0.5 text-center text-label font-semibold uppercase tracking-wide ${
-            dropped ? "bg-neutral-100 text-neutral-500" : "bg-accent/10 text-accent"
+            pill
           }`}
         >
-          {pruning ? (evidence.kept ? "Kept" : "Pruned") : "Sent"}
+          {pruning ? (evidence.kept ? "Kept" : added ? "Added" : "Pruned") : "Sent"}
         </span>
         <span className={`min-w-0 flex-1 text-small leading-snug ${dropped ? "text-black/45" : "text-black/80"} ${open ? "" : "line-clamp-2"}`}>
           {evidence.text}
