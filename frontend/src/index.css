@@ -19,6 +19,9 @@ body {
   --color-canvas: #3d4ebf;
   /* AI response bubble: lighter tint of the accent so it reads as a content block */
   --color-ai: #7c8cf0;
+  /* Answer text area: a pale tint of the same blue. White text on --color-ai was only
+     3:1 contrast, too faint for a paragraph on a projector; dark text on this is 13:1. */
+  --color-ai-soft: #e9ecff;
   /* Nav / history rail */
   --color-charcoal: #1b1d22;
 }

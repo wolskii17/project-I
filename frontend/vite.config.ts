@@ -34,6 +34,11 @@ export default defineConfig(({ mode }) => {
       port: parseInt(process.env.PORT || '8443'),
       strictPort: true,
       watch: { ignored: ['**/.figma/**'] },
+      // Forward /api to the pipeline server (backend/api.py, running in WSL2), so the
+      // page can call it as if it were the same site. Change the port with API_URL.
+      proxy: {
+        '/api': { target: process.env.API_URL || 'http://localhost:8000', changeOrigin: true },
+      },
     },
     preview: {
       host: process.env.FIGMA_DEV_SERVER_HOST || '0.0.0.0',

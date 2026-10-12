@@ -59,6 +59,33 @@ streamlit run app.py
 
 Opens `http://localhost:8501`. Shows retrieved chunks with KEPT/PRUNED status and IGP scores, the generated answer, and the entropy/consistency/combined-confidence gauge. Sidebar has sliders for `top_k`, `keep_k`, an IGP on/off toggle (baseline vs. treatment), and custom document indexing — either upload `.txt`/`.docx`/`.pdf` files directly, or paste raw text.
 
+### React frontend (added 2026-10-12)
+
+Two processes: the API in WSL2, the page on Windows. Node.js 22 is needed on Windows for the page (it is not installed inside WSL, and does not need to be).
+
+```bash
+# Terminal 1, Ubuntu (WSL2), venv active, in backend/
+python api.py                  # http://localhost:8000, loads the model in the background (~30 s)
+```
+```powershell
+# Terminal 2, Windows PowerShell, in frontend/
+npm install                    # first time only
+npm run dev                    # http://localhost:8443, forwards /api to port 8000
+```
+
+For a demo with one process instead of two, build the page once and let the API serve it:
+
+```powershell
+npm run build                  # in frontend/, writes frontend/dist (gitignored)
+```
+```bash
+python api.py                  # now also serves the page at http://localhost:8000
+```
+
+Using it: type a question on the first screen. Attach `.txt` / `.pdf` / `.docx` files with the page icon to index them first; this **replaces** the knowledge base, exactly like the Streamlit uploader, and the 44 files in `data/raw/news_demo_files/` can be selected in one go. On the chat screen, the switch above the input picks **Compare** (baseline and pruned side by side, about 20 s), **IGP pruned** or **Baseline**, and the button to its right sets `top_k`, `keep_k` and the optional retry. "Evidence" under an answer opens the chunk list. Chats are stored in the browser only.
+
+`python api.py --no-warmup` skips loading the model until the first question; `--port 8001` changes the port (then start the page with the environment variable `API_URL=http://localhost:8001`). The API shares `indexes/faiss.index` with the CLI and the Streamlit app, so indexing in one changes what the others see after a restart.
+
 ### CLI (faster for iterating / scripting individual questions)
 
 ```bash
@@ -190,6 +217,7 @@ Answers are sampled, so a live run can differ from the recorded one. Rehearse th
 - **No regression protection**: after editing `backend/src/*.py`, re-run at least one `ask` through both `--no-prune` and default (pruned) modes and eyeball the evidence table + confidence panel for sanity (scores in reasonable ranges, no crashes, KEPT/PRUNED assignment looks defensible for the question asked).
 - **Confidence score changed 2026-10-12.** The entropy in the score is now the answer-start entropy (weight 0.7, scale 3.3, threshold 0.85), tuned on the four-article news set. The 0.16 / 0.82 values in the next bullet belong to the previous score and are no longer the defaults. See `docs/ARCHITECTURE.md` §3.
 - **Last full manual test pass: 2026-10-12, on the RTX 3050 Ti.** (1) The live pipeline reproduced 48 saved evaluation runs exactly, answers and scores. (2) `cli.py ask` ran in default, `--no-prune`, `--regen` and `--groundedness` modes. (3) `app.py` loaded and ran a question under Streamlit's headless `AppTest` with no exceptions. Not covered: the app in a real browser, and uploading the demo files.
+- **React frontend and API: tested 2026-10-12 on the RTX 3050 Ti, by driving the real page in headless Edge** (no test files are kept in the repo). Covered: a question from the first screen in Compare mode; uploading the 44 news files from the page and asking; a pruned-only run with the retry on; Rewrite and Delete on a question; a page reload keeping the chats; the page with the server stopped; and `api.py` serving the built page, including unknown `/api/` paths (404) and path-traversal attempts (refused). `npx tsc --noEmit` and `npm run build` pass. Not covered: other browsers, a phone-sized screen, two people using it at once.
 - **A quick regression check after touching `backend/src/`:** `python eval_news_calibration.py --analyze` and `python eval_onset_confidence.py --analyze` must still run, and the first table of `eval_news_multi_results.md` must be unchanged (84 wrong at baseline, 72 pruned).
 - **Real evaluation set + threshold calibration — done (2026-10-09/11).** A 50-query benchmark (30 in-corpus answerable across 5 entities, 20 out-of-corpus hallucination traps) plus ROC/Youden's J calibration now backs `entropy_scale=0.16` and `confidence_threshold=0.82` (`backend/eval_calibration.py`, `backend/IGP_RAG_Calibration.ipynb`). These were the calibrated defaults for the original score until 2026-10-12. `cli.py` and `app.py` now default to 3.3 and 0.85 (see the bullet above).
 - **Confidence-gated regeneration — implemented and validated on hardware (2026-10-11).** `--regen` (CLI) / the regeneration toggle (Streamlit) retries once, expanding the context with the next-ranked chunks IGP already scored but pruned out (no new retrieval or scoring pass). Only fires when IGP pruning is on and the answer is flagged Not Confident.

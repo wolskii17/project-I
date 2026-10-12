@@ -100,7 +100,7 @@ Full frozen list lives in `requirements.txt` at the repo root (generated via `uv
 | Vector index | FAISS (`faiss-cpu`) |
 | Chunking | `langchain-text-splitters` |
 | Eval data | HuggingFace `datasets` |
-| Demo UI | Streamlit |
+| Demo UI | Streamlit (`backend/app.py`), and since 2026-10-12 a React page (`frontend/`) served through a small HTTP API (`backend/api.py`, Starlette + uvicorn) |
 | Overflow compute | Google Colab free T4 (only if a specific step won't fit in local 4GB VRAM) |
 
 **Model choice rationale:** Qwen2.5-1.5B-Instruct is the default over Llama-3.2-1B-Instruct — generally the stronger instruction-follower at this size, with good `transformers` support. Revisit only if a specific compatibility issue arises.
@@ -125,6 +125,7 @@ backend/                      the real, working pipeline implementation
   requirements.txt              actively-used dependency list — add new packages here
   app.py                        Streamlit interactive demo UI
   cli.py                        Typer/Rich CLI (`python cli.py ask "..."`)
+  api.py                        HTTP API over the same Pipeline, for the React frontend (§11)
   src/
     chunker.py                    Stage 1 — sliding-window word chunking
     embedder.py                   Stage 2 — sentence-transformers embeddings + FAISS indexing
@@ -142,7 +143,11 @@ backend/                      the real, working pipeline implementation
   eval_quantitative.py          the first small Kinaxis-plus-distractors comparison (Review 3)
   eval_*_results.* / *_raw.*    saved outputs of the scripts above (see docs/CHANGELOG.md for which score each used)
   demo_corpus.txt, demo_corpus_files/, setup_demo_corpus.py   the Review 3 live-demo corpus
-frontend/                     a Figma-Make-generated chat UI scaffold — NOT wired to the backend, not part of the working system
+frontend/                     React + Vite + Tailwind chat UI, designed by the second teammate in Figma Make, wired to backend/api.py on 2026-10-12 (§11)
+  src/api.ts                    the three calls to the API, and the types of what comes back
+  src/store.tsx                 shared state: chats, run options, server status; runs the questions
+  src/screens/                  Home.tsx (first question) and ChatInterface.tsx (the conversation)
+  src/components/               Sidebar, RunOptions (mode switch, k values), AnswerCard (answer, confidence, evidence), FileChips, icons
 data/
   raw/                          source documents (gitignored): the four news article texts and news_demo_files/ (44 one-paragraph files)
   eval/                         question sets and hand labels for the news evaluation (tracked)
@@ -232,3 +237,23 @@ Added to directly address the real gap found while re-validating calibration abo
 **Not yet done:** a fresh calibration run with `use_groundedness=True` to pick a `confidence_threshold` suited to the new (weakest-link) score distribution — the current 0.82 was calibrated against the two-component average, not the three-component minimum. Until that exists, treat `--groundedness` as a validated diagnostic tool, not yet a recommended default.
 
 **Also found, not fixed, while testing this:** two unrelated generation-quality issues, left as documented limitations rather than chased — (a) on the harder confusable-entity calibration corpus, the model failed to extract a real, correctly-kept answer 6/6 times on the CTC question, hedging then fabricating a number via invented arithmetic despite the correct chunk being ranked #1 and kept; (b) on the simpler demo corpus, answers sometimes begin with a garbled false start (e.g. "The full-time CT" cut off mid-word, then a newline, then a full restart) before any real content — a pre-existing small-model sampling artifact, not introduced by groundedness.
+
+## 11. React frontend and HTTP API (added 2026-10-12)
+A second way to use the pipeline, next to the CLI and the Streamlit app. It changes nothing in `backend/src/`; it only calls `Pipeline.run()` and `Pipeline.index_documents()` and shows the result.
+
+**Two parts, two processes.**
+- `backend/api.py` runs in WSL2 with the rest of the Python code. It holds one `Pipeline` object and exposes three endpoints: `GET /api/status` (is there an index, how many chunks, is the model loaded), `POST /api/ask` (one question, one condition, returns the answer, the confidence reading and every retrieved chunk with its score and a kept/pruned mark) and `POST /api/index` (uploaded `.txt` / `.pdf` / `.docx` files, one document per file, **replacing** the index, the same behaviour as the Streamlit uploader).
+- `frontend/` is a React page. In development it is served by Vite on Windows (`npm run dev`, port 8443) and Vite forwards `/api/...` to `http://localhost:8000` (`server.proxy` in `frontend/vite.config.ts`). After `npm run build`, `api.py` serves the built page itself from `frontend/dist`, so a demo needs only the one Python process.
+
+**Design choices and why.**
+- **Starlette, not FastAPI.** Starlette and uvicorn were already installed because Streamlit depends on them. FastAPI is a convenience layer on top of Starlette, and three endpoints did not justify adding a package to an environment that has broken before (§4.1).
+- **One lock around the GPU.** `api.py` takes a `threading.Lock` around every `pipeline.run()` and every re-index. The 4 GB card cannot hold two generations at once, so concurrent requests queue.
+- **"Compare" is two requests, not a new pipeline mode.** The page asks the same question twice, first with `use_pruning=false` and then with `use_pruning=true`, and puts the two answers side by side. The baseline and pruned conditions stay exactly the ones the evaluation used. Each run samples its own answer, so a live comparison can differ from the recorded evaluation (`docs/SETUP_AND_TESTING.md` §4c).
+- **The API uses the same fixed settings as the CLI defaults**: entropy scale 3.3, threshold 0.85. The page lets the user change `top_k`, `keep_k`, the condition and the optional retry, and nothing else. Groundedness is not exposed.
+- **On-screen label is "Entropy"**, as in the CLI and Streamlit app.
+- **Chats are kept in the browser** (`localStorage`), not on the server. Clearing site data clears them. The server keeps no history.
+- **Evidence list order.** With pruning on, the page sorts chunks by information gain, so the kept ones come first, and prints each chunk's original retrieval position beside it. That shows directly how far pruning reorders what similarity search returned.
+
+**What the second teammate's design had, and what was added.** The Figma Make scaffold had both screens, the rail and the visual style, with hard-coded sample chats and no network calls. Kept: the layout, colours, wordmark and controls. Added: the API calls, the shared store, the mode switch, the confidence row, the evidence list, real file upload, the server-status line. Changed: the answer text is dark on a pale tint instead of white on mid-blue (the original was about 3:1 contrast), and the input bar sits below the scrolling area instead of floating over it.
+
+**Not done.** No automated tests for the page or the API. Not tried on a phone. Answers arrive whole, not streamed token by token.

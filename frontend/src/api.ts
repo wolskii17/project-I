@@ -1,0 +1,108 @@
+// Calls to the pipeline server (backend/api.py). The paths are relative, so they work
+// both through the Vite dev proxy and when api.py serves the built page itself.
+
+export type Evidence = {
+  rank: number // position in the retrieval result, 1 = most similar to the question
+  text: string
+  score: number // information gain when pruning is on, cosine similarity when it is off
+  kept: boolean // true if this chunk was sent to the generator
+}
+
+export type Confidence = {
+  score: number
+  threshold: number
+  is_low: boolean
+  entropy: number
+  entropy_part: number
+  consistency: number
+  entropy_weight: number
+}
+
+export type Regen = {
+  accepted: boolean
+  initial_answer: string
+  initial_score: number
+  retry_answer: string
+  retry_score: number
+}
+
+export type AskResult = {
+  question: string
+  answer: string
+  second_sample: string
+  use_pruning: boolean
+  score_kind: "information_gain" | "similarity"
+  confidence: Confidence
+  evidence: Evidence[]
+  retrieved_count: number
+  kept_count: number
+  context_words: number
+  regen: Regen | null
+  seconds: number
+}
+
+export type Status = {
+  indexed: boolean
+  chunks: number
+  model_loaded: boolean
+  model_error: string | null
+  model_name: string
+  defaults: { top_k: number; keep_k: number; confidence_threshold: number }
+  supported_extensions: string[]
+}
+
+export type IndexResult = {
+  indexed_files: number
+  chunks: number
+  skipped: { name: string; reason: string }[]
+}
+
+export type AskOptions = {
+  use_pruning: boolean
+  top_k: number
+  keep_k: number
+  use_regen: boolean
+}
+
+const OFFLINE = "Cannot reach the pipeline server. Start it with: python api.py (in backend/, inside WSL)."
+
+// Sends a request and returns the JSON body, or throws an Error with a readable message.
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(path, init)
+  } catch {
+    throw new Error(OFFLINE)
+  }
+  let body: unknown = null
+  try {
+    body = await response.json()
+  } catch {
+    // The Vite proxy answers with a non-JSON 500 page when the server is not running.
+    throw new Error(response.ok ? "The server sent an unreadable reply." : OFFLINE)
+  }
+  if (!response.ok) {
+    const message = (body as { error?: string } | null)?.error
+    throw new Error(message || `Request failed (${response.status}).`)
+  }
+  return body as T
+}
+
+export function getStatus(): Promise<Status> {
+  return request<Status>("/api/status")
+}
+
+export function ask(question: string, options: AskOptions): Promise<AskResult> {
+  return request<AskResult>("/api/ask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, ...options }),
+  })
+}
+
+// Replaces the knowledge base with these files (one document per file).
+export function indexFiles(files: File[]): Promise<IndexResult> {
+  const form = new FormData()
+  for (const file of files) form.append("files", file)
+  return request<IndexResult>("/api/index", { method: "POST", body: form })
+}

@@ -156,7 +156,7 @@ No paid cloud resources required for the core project. Total cost target: ₹0. 
   - Section 4.6 of the report (individual contribution), and page numbers in its contents list.
   - IEEE Access paper draft (`report/IEEE_Access_Paper_Draft.tex`), not reviewed against these results.
   - Known generation-quality limits left as documented: the model often rambles past a complete answer (a chat-template fix was tried and rolled back because it weakened IGP's ranking), and a quarter of answers hit the token limit.
-  - `frontend/` (Figma Make scaffold) remains unused in favour of the Streamlit app.
+  - `frontend/` (the second teammate's Figma Make design) was connected to the pipeline on 2026-10-12 through `backend/api.py` (`docs/ARCHITECTURE.md` §11). The Streamlit app still works and is unchanged. Which of the two is shown at the final review is not decided.
 
 ## 11. Phase 2 stretch goal — confidence-gated regeneration (Completed, October 2026)
 The confidence-gated regeneration loop suggested by the guide has been successfully implemented and integrated:
