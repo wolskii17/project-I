@@ -301,13 +301,16 @@ body(
     "before and after comparison on identical questions. As of this report, all five pipeline "
     "stages, chunking, embedding and indexing, retrieval, pruning, and generation with "
     "confidence scoring, are implemented and running end to end through both a command line "
-    "interface and a Streamlit demonstration application. Interim testing on a small, real "
-    "mixed-relevance document set shows that pruning reliably reduces the proportion of "
-    "irrelevant passages reaching the generator, while also surfacing a concrete limitation in "
-    "the current, uncalibrated confidence signal that motivates the calibration work planned "
-    "for the remainder of the project. The full evaluation, built on a held out set of "
-    "approximately 250 to 350 question answer pairs, is planned for completion ahead of the "
-    "final review."
+    "interface and a Streamlit demonstration application. The system has been evaluated on 288 "
+    "hand written questions over four news articles published after the language model's "
+    "training cutoff, each question run once without pruning and once with it. Pruning reduced "
+    "the number of invented answers to questions the documents cannot answer from 64 to 51, and "
+    "the total number of wrong answers from 84 to 72, while cutting the text given to the "
+    "generator by about seventy percent and leaving accuracy on answerable questions unchanged. "
+    "The originally proposed confidence signal did not register this improvement and was "
+    "replaced by a version that measures entropy at the start of the answer, which rises "
+    "modestly under pruning. Its ability to separate correct from incorrect answers remains "
+    "weak, and this is reported as a limitation of the work."
 )
 
 new_page_break()
@@ -346,9 +349,9 @@ toc_entries = [
     ("Chapter 4: Implementation and Results", "15"),
     ("  4.1 Implementation Overview", "15"),
     ("  4.2 Testing and Validation", "16"),
-    ("  4.3 Interim Quantitative Results", "17"),
+    ("  4.3 Quantitative Results", "17"),
     ("  4.4 Comparison and Analysis", "19"),
-    ("  4.5 Limitations Identified So Far", "20"),
+    ("  4.5 Limitations", "20"),
     ("  4.6 Individual Contribution", "21"),
     ("References", "22"),
 ]
@@ -378,6 +381,9 @@ for t in [
     "Table 3.3: Evaluation dataset composition (page 13)",
     "Table 4.1: Correctness bugs identified and fixed during implementation (page 16)",
     "Table 4.2: Interim baseline versus treatment comparison on a real mixed-relevance corpus (page 17)",
+    "Table 4.3: Composition of the news article evaluation set (page 18)",
+    "Table 4.4: Answer quality with and without pruning on the news article evaluation set (page 18)",
+    "Table 4.5: Confidence score with and without pruning on the news article evaluation set (page 19)",
 ]:
     body(t)
 
@@ -389,6 +395,7 @@ abbrevs = [
     ("LLM", "Large Language Model"),
     ("FAISS", "Facebook AI Similarity Search"),
     ("ECE", "Expected Calibration Error"),
+    ("AUC", "Area Under the Receiver Operating Characteristic Curve"),
     ("ROC", "Receiver Operating Characteristic"),
     ("NDCG", "Normalized Discounted Cumulative Gain"),
     ("VRAM", "Video Random Access Memory"),
@@ -513,7 +520,7 @@ body(
     "The scope of the project is deliberately bounded to keep the causal claim in the problem "
     "statement testable within the project timeline, running through November 2026, and within "
     "the available hardware, a single laptop with an RTX 3050 Ti GPU carrying four gigabytes of "
-    "VRAM, with no fine tuning of any language model and only quantized models of one to one "
+    "VRAM, with no fine tuning of any language model and only small models of one to one "
     "and a half billion parameters in use."
 )
 body("The following are explicitly in scope for this project.")
@@ -523,14 +530,16 @@ bullet_list([
     "Evidence pruning through a compute adapted Information Gain Pruning method.",
     "An internal confidence signal built from token entropy and a two sample consistency check.",
     "A calibration based thresholding procedure for that confidence signal.",
-    "Evaluation on a combination of public benchmark data such as SQuAD and TriviaQA, alongside "
-    "a hand constructed domain specific evaluation set.",
+    "Evaluation on a hand constructed set of questions over recent news articles, with a "
+    "smaller synthetic corpus as a secondary check. Public benchmarks such as SQuAD and "
+    "TriviaQA were first planned and then set aside, as explained in Section 3.5.",
 ])
 body("The following are explicitly out of scope.")
 bullet_list([
     "Fine tuning of any language model.",
-    "An automatic answer regeneration loop triggered by low confidence. This is a deliberate "
-    "design decision discussed fully in Chapter 3, not an oversight.",
+    "An automatic answer regeneration loop as part of the core baseline versus pruned "
+    "comparison. A single optional retry was later added at the guide's suggestion and is kept "
+    "separate from that comparison, as described in Section 4.1.",
     "Reproduction of the full attention matrix based hallucination detection method from the "
     "literature. A lighter proxy is used instead, and this substitution is documented "
     "explicitly rather than left implicit.",
@@ -546,14 +555,16 @@ body(
     "documented, reproducible methodology suitable for the final report and defence."
 )
 body(
-    "As of this review, the first of these outcomes is substantially complete. All five "
-    "pipeline stages run end to end through both a command line interface and a Streamlit "
-    "demonstration application, and three real correctness issues found during testing have "
-    "already been identified and corrected, described in Chapter 4. A first, small scale "
-    "quantitative comparison between the baseline and pruned conditions has also been carried "
-    "out on a real document set and is reported in Chapter 4. The full calibration procedure "
-    "and the complete evaluation across the target evaluation set remain in progress and are "
-    "planned for the weeks ahead of the final review."
+    "As of this review, the pipeline, the evaluation set, and the controlled comparison are "
+    "complete. All five pipeline stages run end to end through both a command line interface "
+    "and a Streamlit demonstration application, and six real correctness issues found during "
+    "testing have been identified and corrected, described in Chapter 4. The system has been "
+    "evaluated on 288 questions over four news articles published after the model's training "
+    "cutoff, with a calibration split held apart from the test split. The comparison shows a "
+    "clear reduction in invented answers under pruning and a modest rise in the confidence "
+    "score. The calibration analysis shows that the confidence signal is only weakly related to "
+    "answer correctness, which is reported in Chapter 4 as the main limitation of the work. A "
+    "reliability diagram and the Expected Calibration Error remain to be produced."
 )
 
 section_heading("1.6 Organization of the Report")
@@ -566,7 +577,7 @@ body(
     "and confidence scoring modules, the threshold calibration procedure, and the tools and "
     "datasets used, along with notes on where the actual implementation refined the originally "
     "proposed design. Chapter 4, new to this review, describes the implementation carried out "
-    "so far, the testing performed, the interim quantitative results obtained, and the "
+    "so far, the testing performed, the quantitative results obtained, and the "
     "limitations identified to date, along with a statement of individual contribution."
 )
 
@@ -773,11 +784,13 @@ body(
     "follows."
 )
 numbered_list([
-    "Given a question and N retrieved candidate passages, generate a short draft answer, "
-    "capped at approximately twenty tokens, using no supporting context, and record the mean "
-    "per token log probability of this generation as conf_none.",
-    "For each candidate passage, generate a short draft answer using only that passage as "
-    "context, and record the mean per token log probability as conf_chunk.",
+    "Given a question and N retrieved candidate passages, present the question to the model "
+    "with no supporting context and run a single forward pass, with no text generated. Take "
+    "the model's predicted probability distribution over the first token of its answer and "
+    "record its negative entropy as conf_none. A more peaked distribution, meaning a more "
+    "decisive model, gives a higher value.",
+    "For each candidate passage, repeat the same single forward pass with only that passage "
+    "given as context, and record the negative entropy as conf_chunk.",
     "Compute the information gain score for each candidate as conf_chunk minus conf_none.",
     "Rank all candidates by this score in descending order and retain the top scoring "
     "candidates up to the configured keep count.",
@@ -785,32 +798,52 @@ numbered_list([
     "step.",
 ])
 body(
-    "This scores the model's confidence in an answer it actually produces, not the perplexity "
-    "of the prompt text itself. During implementation, an early version of this module scored "
-    "prompt perplexity instead, using the loss of the context and question text under the "
-    "model, which measures how typical the input text looks to the model rather than whether a "
-    "passage actually helped it decide on an answer. This was identified through code review "
-    "against the intended algorithm and corrected before any results were generated. Section "
-    "4.2 discusses this and the other issues found during implementation in more detail."
+    "This measures how much more decisive one passage makes the model about how its answer "
+    "will begin. Two earlier versions of this module were corrected before this one was "
+    "reached. The first scored prompt perplexity, the loss of the context and question text "
+    "under the model, which measures how typical the input looks and not whether a passage "
+    "helped. The second generated a short draft answer with and without each passage and "
+    "averaged the log probability of the generated tokens. That version was found to favour "
+    "short generic answers over long specific ones, because a brief refusal reaches an easy "
+    "stopping point quickly while a correct list of specific items forces many harder "
+    "predictions. On a real run it pruned away the only passage that contained the answer. "
+    "Measuring the entropy of a single next token prediction removes that length effect. The "
+    "cost is that only the first token of the answer is examined. Section 4.2 lists these and "
+    "the other issues found during implementation."
 )
 
 subsection_heading("3.4.2 Confidence Signal: Entropy and Consistency")
 body("The confidence signal combines two components into a single score.")
 bullet_list([
-    "Token level predictive entropy, the mean entropy of the tokens in the final generated "
-    "answer, computed from the same generation call that produces the answer.",
-    "Two sample low temperature consistency, in which the answer is generated a second time at "
-    "a low, non zero sampling temperature. Both generations are embedded and their cosine "
-    "similarity is computed. A low similarity between the two samples, indicating the model "
-    "produced meaningfully different answers under near deterministic sampling, is treated as "
-    "an independent indicator of uncertainty.",
+    "Entropy at the start of the answer. The retained passages and the question are presented "
+    "to the model in the same plain format used by the pruning step, one forward pass is run, "
+    "and the entropy of the predicted distribution over the first answer token is recorded. A "
+    "lower value means the model is more decisive about how to begin its answer given the "
+    "evidence in front of it.",
+    "Two sample low temperature consistency, in which the answer is generated twice at a low, "
+    "non zero sampling temperature. Both generations are embedded and their cosine similarity "
+    "is computed. A low similarity, meaning the model produced meaningfully different answers "
+    "under near deterministic sampling, is treated as an independent indicator of uncertainty.",
 ])
 body(
-    "The two components are combined as confidence equals one half times normalized entropy "
-    "confidence plus one half times the consistency score. An answer is flagged as likely "
-    "unreliable if this combined score falls below a threshold set by the calibration procedure "
-    "in Section 3.4.3. The equal weighting is an initial value, to be revisited once empirical "
-    "calibration data is available."
+    "The entropy is first converted to a value between zero and one, as one minus the entropy "
+    "divided by twice a scale constant, limited to that range. The two components are then "
+    "combined as confidence equals 0.7 times the normalised entropy value plus 0.3 times the "
+    "consistency score. The scale constant is 3.3. An answer is flagged as Not Confident when "
+    "the combined score falls below a threshold of 0.85, set by the procedure in Section 3.4.3."
+)
+body(
+    "This is a revision of the signal as first proposed. The first version used the mean "
+    "entropy of every token in the generated answer, weighted equally with consistency. The "
+    "evaluation in Chapter 4 showed that this version fell under pruning and barely separated "
+    "correct from incorrect answers. Two causes were identified. The entropy was read after "
+    "the sampling temperature had been applied, which sharpens every prediction, so that more "
+    "than four fifths of the recorded token entropies were exactly zero. It was also averaged "
+    "over answers of about one hundred tokens, most of which are routine connecting words, so "
+    "the one token carrying a wrong fact had little effect on the mean. Measuring entropy at "
+    "the first answer token, on the unsharpened predictions, addresses both. The weight of 0.7 "
+    "and the choice of prompt format were selected on the evaluation set of Chapter 4 itself "
+    "and have not been validated on fully independent data, which Section 4.4 discusses."
 )
 body(
     "An early implementation of this rule checked entropy and consistency against two separate "
@@ -839,13 +872,12 @@ numbered_list([
     "Expected Calibration Error computed on the calibration subset.",
 ])
 body(
-    "This procedure has not yet been run, since it depends on the evaluation set described in "
-    "Section 3.5, which is still under construction. The confidence threshold and the entropy "
-    "normalisation scale currently used in the implementation, 0.5 and 0.3 respectively, are "
-    "placeholder values chosen to sit in a reasonable range based on entropy values actually "
-    "observed on the deployed model, not values derived from labelled calibration data. This is "
-    "stated plainly here so that early demonstrations of the system are not mistaken for a "
-    "calibrated result."
+    "This procedure has been run on the news article evaluation set described in Section 3.5. "
+    "Every fifth question of each article and question type, 59 questions in total, forms the "
+    "calibration subset, and the remaining 229 form the test subset. The threshold of 0.85 was "
+    "chosen by maximising Youden's J on the calibration subset of the baseline run and applied "
+    "unchanged to both conditions on the test subset. The reliability diagram and the Expected "
+    "Calibration Error in step five have not yet been produced."
 )
 
 section_heading("3.5 Tools, Technologies, and Datasets")
@@ -853,8 +885,8 @@ add_table(
     ["Category", "Selection"],
     [
         ["Programming language", "Python 3.11"],
-        ["Local language model", "Qwen2.5-1.5B-Instruct, 4-bit quantized"],
-        ["Quantization library", "bitsandbytes"],
+        ["Local language model", "Qwen2.5-1.5B-Instruct"],
+        ["Model precision", "16-bit floating point on the GPU, replacing 4-bit bitsandbytes quantization, Section 3.6"],
         ["Embedding model", "sentence-transformers, all-MiniLM-L6-v2, 384-dimensional"],
         ["Vector index", "FAISS (faiss-cpu)"],
         ["Document chunking", "Custom sliding-window word chunker"],
@@ -867,23 +899,31 @@ add_table(
     caption="Tools and technologies", table_number="3.2"
 )
 add_table(
-    ["Source", "Approximate size", "Purpose"],
+    ["Source", "Size", "Purpose"],
     [
-        ["SQuAD 2.0 / TriviaQA (public benchmark)", "150-200 pairs",
-         "General domain evaluation, with SQuAD 2.0's unanswerable questions also testing correct abstention"],
-        ["Custom domain corpus (recent news event)", "Part of 80-150 pairs",
-         "Hand constructed pairs from a bounded, recent event postdating the model's training data"],
-        ["Supplementary Wikipedia topic", "Remainder of 80-150 pairs",
-         "Additional hand constructed pairs if required to reach the target evaluation set size"],
+        ["Four news articles published between 22 September and 11 October 2026",
+         "288 questions, 178 answerable and 110 unanswerable",
+         "Main evaluation. The articles postdate the model's training data, so a correct answer can only come from retrieval"],
+        ["Synthetic job posting corpus with look alike companies and one contradicting memo",
+         "50 questions, 30 answerable and 20 unanswerable",
+         "Secondary evaluation of confusable entities, and an independent check of the confidence score"],
+        ["SQuAD 2.0 / TriviaQA (public benchmark)", "Not used",
+         "Planned originally. Set aside because the model may have seen these questions in training"],
     ],
-    caption="Evaluation dataset composition (planned, construction not yet started)", table_number="3.3"
+    caption="Evaluation dataset composition", table_number="3.3"
 )
 body(
-    "The target evaluation set size remains approximately two hundred and fifty to three "
-    "hundred and fifty question answer pairs, with the custom corpus pairs to be constructed "
-    "independently by each of the two project members and cross checked before use. This "
-    "construction has not yet begun and is the single largest remaining item before the full "
-    "calibration and evaluation described in Section 3.4.3 can be carried out."
+    "The main evaluation set was built from four news articles, indexed together as 44 "
+    "passages, one per paragraph. Three of the articles are from The Indian Express and one is "
+    "from The Hindu. Two concern the same Chief Minister and share several names and similar "
+    "looking figures, which gives questions where a passage from the wrong article is a "
+    "plausible but incorrect source. The other two are on unrelated topics. Each answerable "
+    "question has a reference answer and a record of which paragraph contains it. Each "
+    "unanswerable question concerns the same events but asks for a fact the articles do not "
+    "state. Thirty six answerable questions concern facts older than the model's training "
+    "cutoff, such as the history of a scheme, and are marked so that results can be reported "
+    "with and without them. The questions and the judgements of the answers were prepared with "
+    "the help of an AI assistant and are to be cross checked by both project members."
 )
 
 section_heading("3.6 Implementation Notes and Deviations")
@@ -905,6 +945,13 @@ body(
     "itself is confirmed correct."
 )
 body(
+    "The language model was first loaded with 4-bit quantization to fit the four gigabyte GPU. "
+    "It is now loaded in 16-bit floating point, which also fits, at about 3.8 of the 4.0 "
+    "gigabytes available, and removes the overhead of unpacking quantized weights on every "
+    "step. This change exposed a numerical fault in the pruning module, described in Section "
+    "4.2, and leaves little memory to spare for longer contexts."
+)
+body(
     "A further deviation from the originally proposed baseline behaviour was found and fixed "
     "during testing. The baseline condition, evidence pruning switched off, was retrieving "
     "fewer passages than the treatment condition retrieves before pruning, rather than "
@@ -919,11 +966,11 @@ section_heading("3.7 Summary")
 body(
     "This chapter presented the five stage system architecture, the compute adapted "
     "Information Gain Pruning algorithm and confidence signal formulation that form the "
-    "project's principal technical contribution, the calibration procedure planned for the "
+    "project's principal technical contribution, the calibration procedure used for the "
     "confidence threshold, the tools and datasets in use, and a set of implementation notes "
     "describing where the working system was refined against the originally proposed design. "
-    "Chapter 4 reports on the implementation carried out so far, the testing performed, and the "
-    "interim results obtained."
+    "Chapter 4 reports on the implementation carried out, the testing performed, and the "
+    "results obtained."
 )
 
 new_page_break()
@@ -962,13 +1009,22 @@ body(
     "instead of synthetic text written only to exercise the pipeline."
 )
 
+body(
+    "At the suggestion of the project guide, an optional retry was added after the core design "
+    "was complete. When an answer is flagged as Not Confident and pruning is on, the pipeline "
+    "adds the next three passages from the ranking that pruning had already computed and "
+    "generates once more, keeping the new answer only if its confidence score is higher. No "
+    "new retrieval or scoring is performed, and at most one retry is made. This feature is "
+    "switched off in every result reported in this chapter, so that the comparison between the "
+    "baseline and pruned conditions is not mixed with the effect of regeneration."
+)
+
 section_heading("4.2 Testing and Validation")
 body(
     "Testing to date has consisted of direct code review against the documented algorithms, "
-    "manual end to end runs on real hardware with the real quantized model, and the small scale "
-    "quantitative comparison reported in Section 4.3. This testing surfaced three genuine "
-    "correctness issues, summarised in Table 4.1, each of which was identified, understood, and "
-    "corrected before further results were produced."
+    "manual end to end runs on real hardware with the real model, and the quantitative "
+    "comparisons reported in Section 4.3. This testing surfaced six genuine correctness "
+    "issues, summarised in Table 4.1, each of which was identified, understood, and corrected."
 )
 add_table(
     ["Issue", "What was wrong", "Correction"],
@@ -994,25 +1050,44 @@ add_table(
          "before pruning, so the baseline was not actually naive, unfiltered retrieval.",
          "Corrected so the baseline always retrieves the same top-N passages as the "
          "treatment condition and passes all of them to the generator unfiltered."],
+        ["Pruning favoured short answers",
+         "The corrected pruning score averaged log probability over a generated draft answer, "
+         "which rewards short generic drafts over long specific ones. It pruned away the only "
+         "passage containing a requested list.",
+         "Replaced by the entropy of a single next token prediction, Section 3.4.1, which does "
+         "not depend on answer length."],
+        ["Pruning scores became undefined in 16-bit arithmetic",
+         "After the switch to 16-bit floating point, very small probabilities rounded to zero "
+         "and every pruning score became not a number. Passages were silently kept in "
+         "retrieval order, so pruning appeared to run while doing nothing.",
+         "The probability and entropy calculation is carried out in 32-bit arithmetic."],
+        ["A repetition control stopped the model copying from its evidence",
+         "A setting added to stop the model repeating itself also applied to the prompt, so "
+         "the model could not reproduce any three token sequence found in the retrieved "
+         "passages. Names, dates, and numbers came out altered.",
+         "The check now applies only to the generated answer, and to longer sequences."],
     ],
     caption="Correctness bugs identified and fixed during implementation", table_number="4.1"
 )
 body(
-    "Each of these was found by comparing the running code's actual behaviour against the "
+    "Most of these were found by comparing the running code's actual behaviour against the "
     "algorithm as documented in Chapter 3, rather than by the system producing an obviously "
-    "wrong answer. This is treated as an argument for keeping the documented algorithm "
+    "wrong answer. The last was found when the first answers on the news article set misspelt "
+    "names that were present in the evidence. This is treated as an argument for keeping the documented algorithm "
     "specification and the implementation in close, continual comparison throughout the "
     "project, rather than as evidence the system is unreliable."
 )
 
-section_heading("4.3 Interim Quantitative Results")
+section_heading("4.3 Quantitative Results")
+subsection_heading("4.3.1 Interim Comparison on a Mixed Relevance Corpus")
 body(
-    "A first, small scale quantitative comparison was carried out to obtain real before and "
-    "after numbers ahead of the full evaluation set described in Section 3.5, and to test the "
+    "A first, small scale quantitative comparison was carried out for the interim review, to "
+    "obtain real before and after numbers ahead of the evaluation set described in Section 3.5, "
+    "which did not exist at that time, and to test the "
     "specific condition under which Information Gain Pruning is expected to help, a retrieval "
-    "set that actually contains irrelevant material alongside relevant material. This is not a "
-    "substitute for the planned evaluation, it is a small, real, hardware run intended to "
-    "produce genuine interim evidence rather than only manual, ad hoc questioning."
+    "set that actually contains irrelevant material alongside relevant material. It is not a "
+    "substitute for the evaluation in Section 4.3.2. It is a small, real, hardware run that "
+    "produced genuine interim evidence."
 )
 body(
     "The test corpus combined three sections of a real internship job description, "
@@ -1024,9 +1099,11 @@ body(
     "rather than to retrieval. Six questions were asked against this corpus under both the "
     "baseline and treatment conditions, covering narrow factual questions, a broad listing "
     "question, and one question entirely unrelated to every indexed document, included to "
-    "probe how the system behaves when nothing relevant has been retrieved. As Section 4.4 "
-    "discusses, this last question turned out to test something narrower than intended, since "
-    "the model could answer it correctly from pretrained knowledge alone."
+    "probe how the system behaves when nothing relevant has been retrieved. This last question "
+    "turned out to test something narrower than intended. The model answered it correctly from "
+    "pretrained knowledge alone, and a correct answer drawn from the model's own knowledge is "
+    "not a hallucination, so there was nothing for a confidence signal to flag. This is why the "
+    "main evaluation in Section 4.3.2 uses articles published after the model's training cutoff."
 )
 add_table(
     ["ID", "Category", "Baseline distractors used", "Treatment distractors used",
@@ -1051,82 +1128,153 @@ body(
     "about the job posting. The baseline answer was correct but padded its reasoning with an "
     "explicit multi step structure despite none of the distractor material being relevant, "
     "while the treatment answer, with every distractor pruned out, gave the same correct figure "
-    "directly and followed it with a short, accurate explanation of what the figure represents."
+    "directly and followed it with a short, accurate explanation of what the figure represents. "
+    "The scores in Table 4.2 were produced by the first version of the confidence signal and "
+    "the second version of the pruning score, before the corrections in Table 4.1. They are "
+    "kept as a record of the interim review and are not comparable with the scores in Section "
+    "4.3.2."
+)
+
+subsection_heading("4.3.2 Evaluation on News Articles Published After the Training Cutoff")
+body(
+    "The main evaluation used the four news articles described in Section 3.5, indexed "
+    "together. Each of the 288 questions was run twice with the same random seed, once with "
+    "the ten most similar passages passed to the generator unfiltered, the baseline, and once "
+    "with pruning keeping three of those ten, the treatment. Table 4.3 gives the composition of "
+    "the set."
+)
+add_table(
+    ["Article", "Role in the set", "Answerable", "Unanswerable"],
+    [
+        ["Chennai Metro inauguration, The Indian Express, 11 October 2026", "Base article", "60", "40"],
+        ["School breakfast scheme expansion, The Indian Express, 22 September 2026",
+         "Shares people and similar figures with the base article", "54", "30"],
+        ["India versus West Indies T20 match report, The Hindu, 11 October 2026", "Unrelated topic", "33", "20"],
+        ["Finance Minister on private investment, The Indian Express, 3 October 2026", "Unrelated topic", "31", "20"],
+    ],
+    caption="Composition of the news article evaluation set", table_number="4.3"
+)
+body(
+    "Answers to answerable questions were judged by matching against the reference answer. "
+    "Every answer to an unanswerable question was read and judged by hand. An answer counts as "
+    "a correct refusal only if it declines without also stating a specific answer. Table 4.4 "
+    "gives the results."
+)
+add_table(
+    ["Measure", "Baseline", "With pruning"],
+    [
+        ["Answerable questions answered correctly, of 178", "165", "165"],
+        ["Unanswerable questions correctly declined, of 110", "39", "51"],
+        ["Unanswerable questions given an invented answer, of 110", "64", "51"],
+        ["Unanswerable questions given an answer and a refusal together, of 110", "7", "8"],
+        ["Total wrong answers, of 288", "84", "72"],
+        ["Mean words of context given to the generator", "671", "198"],
+        ["Answerable questions whose source paragraph reached the generator", "99%", "95%"],
+    ],
+    caption="Answer quality with and without pruning on the news article evaluation set",
+    table_number="4.4"
+)
+body(
+    "Twenty unanswerable questions changed from a wrong answer to a correct refusal under "
+    "pruning and eight changed the other way, a difference unlikely to be due to chance, with "
+    "an exact McNemar test giving p equal to 0.036. Answerable questions were unaffected "
+    "overall, with eight improving and eight worsening. Across all 288 questions, 28 improved "
+    "and 16 worsened, p equal to 0.10. Table 4.5 gives the confidence score under both "
+    "versions of the signal."
+)
+add_table(
+    ["Measure", "Baseline", "With pruning"],
+    [
+        ["First version of the score, mean", "0.770", "0.756"],
+        ["First version, share of test questions flagged", "45%", "54%"],
+        ["First version, area under the curve against correctness", "0.57", "0.57"],
+        ["Revised score, mean", "0.781", "0.788"],
+        ["Revised score, share of test questions flagged", "67%", "59%"],
+        ["Revised score, wrong answers flagged, test questions", "51 of 64", "42 of 57"],
+        ["Revised score, correct answers flagged, test questions", "102 of 165", "93 of 172"],
+        ["Revised score, area under the curve against correctness", "0.61", "0.61"],
+    ],
+    caption="Confidence score with and without pruning on the news article evaluation set",
+    table_number="4.5"
 )
 
 section_heading("4.4 Comparison and Analysis")
 body(
-    "The reduction in distractor use is a genuine, measurable effect and matches the design "
-    "intent of Information Gain Pruning described in Chapter 3. Two further observations from "
-    "this small run are reported here honestly, since they point directly at what remains to be "
-    "done rather than at a failure of the method."
+    "Pruning improved the answers. With about seventy percent less text in front of it, the "
+    "generator answered answerable questions as accurately as before and invented an answer to "
+    "an unanswerable question about a fifth less often. The typical invented answer takes a "
+    "nearby figure from an unrelated sentence. Asked how many coaches each train has, the "
+    "model answered eleven, the number of stations given in the same paragraph. Removing "
+    "passages that do not bear on the question leaves fewer such figures within reach. The "
+    "cost is that the paragraph containing the answer was pruned away for nine of the 178 "
+    "answerable questions, and eight of those nine were then answered wrongly."
 )
 body(
-    "First, the combined confidence score did not rise consistently with pruning. It increased "
-    "for Q1, where the improvement in answer quality was clearest, but decreased slightly for "
-    "four of the remaining five questions even as distractor use fell. This indicates that the "
-    "confidence score, at its current, uncalibrated threshold and entropy scale, tracks "
-    "something more specific than general answer quality, and that pruning's benefit is not "
-    "guaranteed to show up as a higher confidence score on every question, particularly for "
-    "broad listing questions where removing any passage, relevant or not, can shorten the "
-    "answer and change its entropy profile. This is consistent with the point made in Section "
-    "3.4.3, that the confidence threshold and entropy scale in use are placeholders and not yet "
-    "calibrated against labelled correctness data."
+    "The first version of the confidence score did not register this improvement. Its mean "
+    "fell under pruning and the share of answers flagged rose, the opposite of the expected "
+    "direction, and an area under the curve of 0.57 against correctness is close to the 0.5 of "
+    "a random guess. The reasons are given in Section 3.4.2. A further reason concerns what the "
+    "model's errors look like. An invented answer of this kind is stated fluently and repeated "
+    "consistently, so a signal built on how sure the model sounds scores it much like a "
+    "correct one. A correct refusal, by contrast, is long and hedged and scores lower."
 )
 body(
-    "Second, Q6 initially appeared to expose a limitation of the confidence signal, since "
-    "neither condition flagged it despite the question having no connection to any indexed "
-    "document. On closer review this conclusion does not follow from the evidence. The model "
-    "answered from its own pretrained knowledge, and the answer given, that Canberra is the "
-    "capital of Australia, is correct. A correct answer produced from the model's own training "
-    "is not a hallucination, so there was nothing here for a hallucination signal to correctly "
-    "flag, and a signal that left it unflagged did the right thing. What this example actually "
-    "demonstrates is a limitation of the test question rather than the signal. A question "
-    "answerable from widely known pretrained knowledge cannot distinguish an answer that is "
-    "properly grounded in retrieved evidence from one that is correct by coincidence of what "
-    "the model already knew before retrieval was ever run, regardless of which confidence "
-    "signal is used to judge it. This is precisely why the evaluation plan in Section 3.5 calls "
-    "for a custom corpus built from events reported after the base model's training cutoff, so "
-    "that any correct answer on that subset can only have come from retrieval, not memorised "
-    "recall, making hallucination detection unambiguous in a way an out-of-corpus but "
-    "pretraining-answerable question cannot. Q6 is kept in this report as a documented "
-    "methodological correction rather than quietly removed, since recognising that a "
-    "plausible-looking result does not support the conclusion it first appeared to support is "
-    "itself part of testing the confidence signal honestly."
+    "The revised score rises under pruning, from a mean of 0.781 to 0.788, and is higher for "
+    "the pruned answer on 58 percent of questions. The share of test questions flagged falls "
+    "from 67 to 59 percent. This is the direction the project set out to test, and it should "
+    "be read with three cautions. The rise is small and falls just short of conventional "
+    "statistical significance. The weight and prompt format of the revised score were chosen "
+    "on this same evaluation set. When the formula and weight were instead chosen on four "
+    "fifths of the questions and measured on the remaining fifth, repeated over forty random "
+    "divisions, the score still rose on 56 to 57 percent of the unseen questions but by a "
+    "smaller margin. Finally, the revised entropy is the same quantity that pruning uses to "
+    "select passages, measured on the retained passages together, so some rise is to be "
+    "expected by construction, although selecting passages one at a time does not guarantee "
+    "that they are more decisive in combination."
 )
 body(
-    "Taken together, this small run supports a more precise version of the project's central "
-    "claim than a blanket statement that pruning helps. Pruning measurably improves what "
-    "evidence reaches the generator when the retrieval set actually contains irrelevant "
-    "material, and this shows up clearly in the generated answer when the irrelevant material "
-    "was substantial. It does not, on this evidence, reliably raise the current uncalibrated "
-    "confidence score. The calibration procedure in Section 3.4.3, once the evaluation set "
-    "exists, is where this project expects to measure whether pruning's benefit is visible in "
-    "the flag rate once the threshold is set principled rather than guessed, and the "
-    "recent-news subset of that evaluation set, once built, is where the signal's ability to "
-    "catch a genuinely fabricated answer, as opposed to a correct answer that merely was not "
-    "retrieved, can actually be measured."
+    "As a check on independent data, the revised score was run unchanged on the 50 question "
+    "synthetic corpus, which played no part in choosing its settings. There the mean score rose from 0.763 to 0.774 under pruning, was higher on 56 percent of questions, and the share of answers flagged fell from 74 to 62 percent. Neither change reaches statistical significance on 50 questions. The revised score also separated answerable from unanswerable questions well on this corpus, with an area under the curve of 0.92, against 0.76 for the entropy used in the first version."
+)
+body(
+    "Two alternatives were tried and did not help. A check of whether the retrieved passages "
+    "logically support the answer, using a small natural language inference model, gave low "
+    "scores to correct refusals and high scores to invented answers that quoted real "
+    "sentences. A logistic regression over four signals, in the manner of van Dijk [2], "
+    "predicted the same probability of a correct answer with and without pruning. Taken "
+    "together, the results support a narrower claim than the one first proposed. Pruning by "
+    "information gain reduces invented answers and does so at much lower context cost. A "
+    "confidence score built on the model's own decisiveness moves in the right direction "
+    "under pruning but is not a dependable detector of wrong answers for a model of this size."
 )
 
-section_heading("4.5 Limitations Identified So Far")
+section_heading("4.5 Limitations")
 bullet_list([
-    "The confidence threshold and entropy normalisation scale are placeholder values, not yet "
-    "calibrated against labelled correct or incorrect answers.",
-    "An out-of-corpus test question (Q6, capital of Australia) initially appeared to expose a "
-    "blind spot in the confidence signal, but on review this reflected a flawed test question "
-    "rather than a flawed signal. A question answerable from the model's own pretrained "
-    "knowledge cannot distinguish proper grounding from correct recall regardless of which "
-    "confidence signal is used. The evaluation plan in Section 3.5 already accounts for this "
-    "with a recent-news corpus dated after the model's training cutoff for the subset of "
-    "questions meant to test hallucination specifically.",
+    "The confidence score separates correct from incorrect answers only weakly, with an area "
+    "under the curve of about 0.61. At the calibrated threshold it flags more than half of "
+    "the correct answers on the test questions, so the flag should be read as a relative "
+    "indicator and not as a reliable alarm.",
+    "The weight, the scale, and the prompt format of the revised score were tuned on the same "
+    "evaluation set on which it is reported. The rise under pruning is small and its "
+    "statistical significance depends on how the questions are divided.",
+    "The judgement of answers to unanswerable questions was made by reading each answer, in a "
+    "first pass assisted by an AI assistant, and has not yet been cross checked by a second "
+    "reader. Answers to answerable questions were judged by matching key terms, which can "
+    "accept an answer that contains the right term alongside a wrong statement.",
+    "Each question was run once per condition. The generator samples its output, so repeated "
+    "runs would give slightly different counts.",
     "Information Gain Pruning scores each candidate passage on its own, not in combination "
-    "with the other retained passages, so a passage that only helps when read together with "
-    "another passage can be scored as low utility and pruned, a known limitation of the single "
-    "passage marginal scoring adaptation described in Section 3.4.1.",
-    "The evaluation set described in Section 3.5 has not yet been built, so every quantitative "
-    "result reported here comes from a small, manually assembled corpus rather than the full "
-    "planned evaluation.",
+    "with the other retained passages, and examines only the first token of the answer. A "
+    "passage that helps only when read with another can be pruned, which is what happened to "
+    "the nine answerable questions that lost their source paragraph.",
+    "The generator often continues past a complete answer and a quarter of answers reach the "
+    "length limit. A prompt format closer to the one the model was trained with stopped this "
+    "but weakened the pruning scores, and was not adopted.",
+    "The evaluation covers four articles and 288 questions from one language and one type of "
+    "source. The reliability diagram and Expected Calibration Error planned in Section 3.4.3 "
+    "have not been produced.",
 ])
+
 
 section_heading("4.6 Individual Contribution")
 body(
