@@ -8,8 +8,8 @@
 **IGP-RAG** is a dual-mechanism framework designed to suppress hallucinations and eliminate distractor noise in Retrieval-Augmented Generation (RAG) systems. It bridges generator-utility context filtering with internal predictive uncertainty estimation:
 
 1. **Information Gain Pruning (IGP):** Evaluates retrieved passages against the generator's decisiveness using a single-forward-pass next-token Shannon entropy delta, eliminating prompt length bias and discarding uninformative distractors before generation.
-2. **Internal Uncertainty Quantification:** Combines output token predictive entropy with multi-sample low-temperature consistency checking into a unified confidence score.
-3. **Calibrated Confidence Gating & Adaptive Regeneration:** Calibrated via ROC curve analysis ($\tau = 0.82$, $s_e = 0.16$), the system flags low-confidence answers and adaptively triggers an evidence-widening regeneration loop ($top\_k \times 2$) to recover grounded facts.
+2. **Internal Uncertainty Quantification:** Combines predictive token entropy, measured at the start of the answer, with a two-sample low-temperature consistency check into a unified confidence score.
+3. **Calibrated Confidence Gating & Adaptive Regeneration:** With a threshold set by ROC curve analysis ($\tau = 0.85$, $s_e = 3.3$, revised 2026-10-12), the system flags low-confidence answers and can optionally retry once, adding the next-ranked chunks IGP had already scored.
 
 ---
 
@@ -35,12 +35,12 @@
                         │             3. Generation & Uncertainty Scoring             │
                         │   Qwen2.5-1.5B-Instruct Generation (Native FP16)            │
                         │   Token Predictive Entropy (H) + 2-Sample Consistency (C)   │
-                        │   Combined Score = 0.5 * (1 - H / 0.16) + 0.5 * C           │
+                        │   Combined Score = 0.7 * (1 - H / 6.6) + 0.3 * C            │
                         └──────────────────────────────┬──────────────────────────────┘
                                                        │
                                 ┌──────────────────────┴──────────────────────┐
                                 │                                             │
-                       Score >= 0.82                                     Score < 0.82
+                       Score >= 0.85                                     Score < 0.85
                                 │                                             │
                                 ▼                                             ▼
                         [Confident Output]                            [Flagged / Low Confidence]
@@ -69,9 +69,9 @@ Evaluated on a multi-entity benchmark corpus ($N = 36$ chunks across 5 corporate
 | :--- | :--- | :--- |
 | **$k_{\text{retrieve}}$** | **`10`** | **100% Ground-Truth Recall@k** (30/30 answerable queries). Fetches 27.8% of the corpus with zero evidence loss. |
 | **$k_{\text{keep}}$** | **`3`** | **Peak Confidence Separation ($\Delta = 0.0624$)** between answerable and unanswerable queries, lowest predictive entropy ($0.1059$), and 70% context reduction ($10 \rightarrow 3$). |
-| **$\tau$ (Threshold)** | **`0.82`** | Optimal Youden's J statistic ($J = 0.70$) on held-out ROC curve calibration. |
-| **$s_e$ (Entropy Scale)** | **`0.16`** | Normalizes raw token entropy ($0.07\text{--}0.14$) so answerable distribution maps to $\ge 0.5$ confidence. |
-| **Inference Latency** | **$\sim 1.5\text{--}2.5\text{s}$** | Optimized via native `torch.float16` (`device_map="cuda"`) on T4 GPUs with `max_new_tokens=60`. |
+| **$\tau$ (Threshold)** | **`0.85`** | Youden's J on the calibration split of the four-article news evaluation (2026-10-12). Was `0.82` for the earlier score. |
+| **$s_e$ (Entropy Scale)** | **`3.3`** | Normalizes answer-start entropy (typically 0.3 to 4) so typical scores sit near 0.8. Was `0.16` for the earlier whole-answer entropy. |
+| **Inference Latency** | **$\sim 1.5\text{--}2.5\text{s}$** | Optimized via native `torch.float16` (`device_map="cuda"`) on T4 GPUs. `max_new_tokens` is 150 (60 cut answers off mid-word). |
 
 ---
 

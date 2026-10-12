@@ -37,7 +37,15 @@ For each question, after FAISS retrieves the top-N candidates (e.g. N=10):
 ## 3. Confidence / Hallucination Signal
 Cost-adapted substitute for Paper B's full attention-divergence probe (see `docs/PROJECT_SPEC.md` §3, Paper B implementation note, for why).
 
-**Revised 2026-10-12 — read this first.** The score is now `confidence = 0.7 * normalized(answer-start entropy) + 0.3 * consistency`, flagged when below 0.67, with `normalized(H) = clamp(1 - H / (2 * 1.66))`. Component (a) below is no longer the entropy in the score. It has been replaced by the **answer-start entropy**: one forward pass on the kept evidence and the question (the pruner's bare `Context: ... Question: ... Answer:` wording), entropy of the prediction for the first answer token, on raw logits. This is the measurement §2 makes per chunk, applied to the whole kept context. Reason for the change: on the four-article news evaluation, mean token entropy over the generated answer fell under pruning and barely tracked correctness, because it is measured after the 0.3 sampling temperature has pushed most tokens to zero entropy and is averaged over about 100 tokens of mostly boilerplate. The new score rises slightly under pruning (0.610 to 0.623, t = +1.9, higher on 60% of questions) and tracks correctness a little better (AUC 0.61 against 0.57). Its weight and prompt wording were tuned on that same evaluation set and are not independently validated. Full numbers and caveats: `docs/CHANGELOG.md` 2026-10-12 and `backend/eval_onset_results.md` §3. The rest of this section describes the original design and the calibration procedure, which still applies.
+**Revised 2026-10-12 — read this first.** The score is now `confidence = 0.7 * normalized(answer-start entropy) + 0.3 * consistency`, flagged Not Confident when below 0.85, with `normalized(H) = clamp(1 - H / (2 * 3.3))`. Component (a) below is no longer the entropy in the score. It has been replaced by the **answer-start entropy** (`generator.answer_start_entropy()`): one forward pass on the kept evidence and the question (the pruner's bare `Context: ... Question: ... Answer:` wording), entropy of the prediction for the first answer token, on raw logits. This is the measurement §2 makes per chunk, applied to the whole kept context.
+
+- **Why it changed.** On the four-article news evaluation, mean token entropy over the generated answer fell under pruning and barely tracked correctness. It is measured after the 0.3 sampling temperature has pushed most tokens to zero entropy (83% of recorded values were exactly zero) and is averaged over about 100 tokens of mostly boilerplate.
+- **What the new score does.** It rises slightly under pruning (0.781 to 0.788 on the news set, t = +1.8, higher on 58% of questions; 0.763 to 0.774 on the synthetic set) and tracks correctness a little better (AUC 0.61 against 0.57). On the synthetic set it separates answerable from unanswerable questions with AUC 0.92.
+- **What it does not do.** It is not a reliable detector: at the calibrated threshold it flags more than half of the correct answers. Its weight and prompt wording were tuned on the news evaluation set and are not independently validated, and it is partly built in that pruning raises it, since pruning selects chunks by the same quantity.
+- **The scale (3.3)** only sets how the numbers read. It is twice the median answer-start entropy of incorrect answers, which puts typical scores near 0.8.
+- The CLI and Streamlit app label this reading simply "Predictive Token Entropy" / "Entropy".
+
+Full numbers and caveats: `docs/CHANGELOG.md` 2026-10-12, `backend/eval_onset_results.md` §3, `backend/eval_synthetic_check_results.md`. The rest of this section describes the original design and the calibration procedure, which still applies.
 
 **Signal composition (original design)** — two components:
 - **(a) Token-level predictive entropy** — mean entropy (or negative mean log-prob) over the generated answer's tokens, from the same `generate()` call used to produce the final answer.
@@ -103,42 +111,47 @@ As of 2026-09-12, this repo is the merged result of the original docs-only plann
 ```
 CLAUDE.md                    primary dense reference — read this first
 PROJECT_HANDOFF.md            disposable per-session context dump (user-maintained, not authoritative — see note at top of this file)
-TEAMMATE_HANDOFF_PROMPT.md    disposable onboarding snapshot for the second teammate's own Claude session (not authoritative — see note at top of this file; regenerate rather than hand-edit if it drifts from docs/)
-requirements.txt              legacy frozen WSL venv package list from the pre-code planning phase — backend/requirements.txt is now the actively-used one, see note below
+TEAMMATE_HANDOFF_PROMPT.md    disposable onboarding snapshot for the second teammate's own Claude session (not authoritative; body is the August 2026 snapshot with a status block added 2026-10-12)
+README.md                     project overview written by the second teammate
+requirements.txt              legacy frozen WSL venv package list from the pre-code planning phase — backend/requirements.txt is the actively-used one
 docs/
   PROJECT_SPEC.md              the "what and why" — papers, novelty, dataset plan, metrics, timeline
   ARCHITECTURE.md               this file — the "how"
-  LITERATURE_REVIEW.md          full 17-paper literature review — canonical citation list, per-paper relevance notes, novelty comparison table
+  LITERATURE_REVIEW.md          full 17-paper literature review
   CHANGELOG.md                  dated log of decisions and major changes, newest first
-backend/                      the real, working pipeline implementation (contributed by the second teammate; this is now the actual codebase, not just planning docs)
-  README.md                     quickstart guide, includes a WSL2 environment warning (added 2026-09-12, see changelog)
-  requirements.txt              actively-used dependency list — add new packages here, not to the root requirements.txt
-  app.py                        Streamlit interactive demo UI (the working demo — see §7)
-  cli.py                        Typer/Rich CLI demo (`python cli.py ask "..."`)
+  SETUP_AND_TESTING.md          environment setup, run commands, testing status
+backend/                      the real, working pipeline implementation
+  README.md                     quickstart guide
+  requirements.txt              actively-used dependency list — add new packages here
+  app.py                        Streamlit interactive demo UI
+  cli.py                        Typer/Rich CLI (`python cli.py ask "..."`)
   src/
     chunker.py                    Stage 1 — sliding-window word chunking
     embedder.py                   Stage 2 — sentence-transformers embeddings + FAISS indexing
     retriever.py                  Stage 3 — FAISS top-k retrieval
-    pruner.py                     Stage 4 (core novelty) — Information Gain Pruning; corrected 2026-09-12 to score generated-answer log-probability rather than prompt perplexity, see §2 and the changelog
-    generator.py                   Stage 5 — quantized generation, token entropy, 2-sample consistency
+    pruner.py                     Stage 4 (core novelty) — Information Gain Pruning, next-token entropy per chunk (§2)
+    generator.py                  Stage 5 — fp16 generation, answer-start entropy, 2-sample consistency, confidence score (§3)
+    groundedness.py               optional NLI check, off by default, not part of the reported method (§10)
     pipeline.py                   orchestrates all five stages; `use_pruning=False` runs the baseline condition
-    loaders.py                    added 2026-09-13 — extracts plain text from .txt/.docx/.pdf so any can feed `Pipeline.index_documents()`; used by both `cli.py index --file` and the Streamlit uploader
-frontend/                     a Figma-Make-generated chat UI scaffold — NOT currently wired to the backend (no API calls to it exist yet); hardcoded mock content unrelated to this project. Not part of the working system as of 2026-09-12 — see changelog before treating it as the demo.
-src/                          legacy top-level folder from the pre-merge planning phase, effectively superseded by backend/src/ — safe to remove once confirmed unused
+    loaders.py                    extracts plain text from .txt/.docx/.pdf
+  eval_news_calibration.py      main evaluation: news articles, baseline vs pruned, calibration/test split
+  eval_onset_confidence.py      confidence-measure analysis on the saved news runs (answer-start entropy, probe, weight sweep)
+  eval_synthetic_check.py       out-of-sample check of the confidence score on the 50-question synthetic set
+  eval_calibration.py           the original 50-question synthetic calibration (second teammate)
+  eval_k_sweep.py               k_retrieve / k_keep sweep (second teammate)
+  eval_quantitative.py          the first small Kinaxis-plus-distractors comparison (Review 3)
+  eval_*_results.* / *_raw.*    saved outputs of the scripts above (see docs/CHANGELOG.md for which score each used)
+  demo_corpus.txt, demo_corpus_files/, setup_demo_corpus.py   the Review 3 live-demo corpus
+frontend/                     a Figma-Make-generated chat UI scaffold — NOT wired to the backend, not part of the working system
 data/
-  raw/                          source docs (gitignored)
-  processed/                    chunked/indexed data (gitignored)
-  eval/                         hand-built QA pairs for evaluation (tracked — this is real work product, not regeneratable)
-indexes/                      saved FAISS index + chunks.json (gitignored except .gitkeep) — added by the backend implementation
-notebooks/                    exploratory notebooks
-experiments/
-  results/                      run outputs, plots (gitignored)
-presentation/                 generated deliverables for Review 2 — NOT source of truth, regenerate from docs/ if stale:
-  IGP-RAG_Field_Notes.pdf       reference dossier PDF (superseded in intent by prompt.md below — see changelog)
-  Review2_Presentation.pptx     slide deck for the panel review
-  prompt.md                     a self-contained handoff prompt for a separate Claude Desktop session to regenerate a nicer book-style PDF + PPTX from scratch
-  Report_Chapters1-3_prompt.md  self-contained handoff prompt for generating the formal Chapters 1–3 report
-  Literature_Review_QA_and_Script.md  speaking script + per-paper Q&A cheat sheet for the literature review slides
+  raw/                          source documents (gitignored): the four news article texts and news_demo_files/ (44 one-paragraph files)
+  eval/                         question sets and hand labels for the news evaluation (tracked)
+  jamesWebb.txt, qs.txt         a James Webb corpus and questions from the second teammate
+indexes/                      saved FAISS indexes (gitignored except .gitkeep); each eval script uses its own subfolder
+report/                       IEEE Access paper draft and template (second teammate), not reviewed
+presentation/                 Review 2 deliverables, handoff prompts, and the living project report:
+  generate_report.py            builds Project_Report_Chapters1-4.docx; update and regenerate after any reportable change
+  Project_Report_Chapters1-4.docx
 ```
 
 ## 7. Current implementation status (as of October 2026)
@@ -149,19 +162,25 @@ All five pipeline stages, calibration procedures, and secondary experiments exis
 - **Confidence signal & Threshold Calibration (`backend/src/generator.py`, `backend/eval_calibration.py`)** — calibrated via ROC curve analysis and Youden's J statistic over a 50-question evaluation dataset (30 in-corpus answerable, 20 out-of-corpus hallucination traps):
   - `CALIBRATED_ENTROPY_SCALE = 0.16`
   - `CALIBRATED_THRESHOLD = 0.82`
-  - **Superseded 2026-10-12** by the answer-start-entropy score (§3): scale 1.66, weight 0.7 / 0.3, threshold 0.67. The two values above belong to the previous score.
+  - **Superseded 2026-10-12** by the answer-start-entropy score (§3): scale 3.3, weight 0.7 / 0.3, threshold 0.85. The two values above belong to the previous score, and were re-confirmed for that score on 2026-10-12 after a generator bug was fixed (AUC 0.68, threshold 0.85 on a re-run).
   - Yields optimal Youden's J separation between grounded answers and hallucinated outputs.
 - **Confidence-Gated Regeneration Loop (`backend/src/pipeline.py`, `backend/app.py`)** — **fully implemented** (see §8). Automatically triggers on low-confidence answers (`combined_score < 0.82`) when enabled, expanding the context with the next-ranked chunks IGP already scored but pruned out (no new retrieval or scoring pass — reworked 2026-10-11 from an earlier version that re-retrieved and re-scored a wider pool, to match this section's original design). UI and CLI (`--regen`) both display the initial poor response alongside the retry outcome.
 - **Empirical Hyperparameter Tuning (`backend/eval_k_sweep.py`, `backend/IGP_RAG_KSweep_1.ipynb`, `k_sweep_results_1.json`)** — **fully implemented and verified** (see §9). Settled defaults: $k_{\text{retrieve}} = 10$ (100% ground-truth retrieval recall) and $k_{\text{keep}} = 3$ (maximum confidence separation $\Delta = 0.0624$, lowest predictive entropy $0.1059$).
 - **Deployment & Speed Optimizations** — GPU generation switched from 4-bit `bitsandbytes` to native `torch.float16` (`device_map="cuda"`), confirmed working on the real RTX 3050 Ti (peak VRAM ~3800MB/4096MB on a small corpus — tight, worth re-checking on a larger one). `max_new_tokens` was briefly lowered to 60 as part of this change but **restored to 150** on 2026-10-11 after it was found to cut answers off mid-word on enumeration-style questions (e.g. "list the benefits"); `no_repeat_ngram_size=3` was also added the same day after restoring the token budget surfaced a different issue — the model restating an already-complete answer verbatim before running out of tokens again. **That setting turned out to be a real bug, fixed 2026-10-12**: for a decoder-only model it also counts the prompt, so the model could not copy any 3-token span from its retrieved context and garbled names, dates and numbers. Replaced with `AnswerOnlyNoRepeatNGram` in `generator.py`, which applies the check to the generated answer only, at n=8. Hardware observations made on 2026-10-11 after the original setting was added (the re-calibration run, the fabrication finding, the CTC extraction failure, the garbled false starts in §10) were all produced with the bug active and have not been re-run.
 - **Known, deliberately-not-fixed generation-quality issue: the generator prompts Qwen2.5-Instruct with a plain string, not its ChatML chat template.** The model doesn't reliably recognize "the answer is done, stop" the way it was fine-tuned to — observed rambling past a complete answer (paraphrased restatement, and once a fabricated "visit our website" sign-off not grounded in any retrieved chunk) is a symptom of this, not of `max_new_tokens` or `no_repeat_ngram_size`. **Attempted and rolled back 2026-10-11**: switching both `generator.py`'s answer prompt and `pruner.py`'s next-token-confidence probes to `tokenizer.apply_chat_template()` genuinely fixed the stopping behavior, but real-hardware testing on the same 3 demo-corpus questions used in the earlier smoke pass showed the chat template compresses IGP's score range dramatically (e.g. -0.90 to -0.73 for one question, vs. -3.70 to -0.36 under the raw prompt for the same question) and produces inconsistent, sometimes-worse chunk rankings — on the capital-of-Australia question, 2 of 3 kept chunks became distractors, where the raw-prompt version keeps all 3 real chunks and prunes all 3 distractors cleanly. Not worth trading a working IGP ranking for partial relief from rambling (which it didn't even fully fix — a smaller fabricated sign-off still appeared). Rolled back; the branch (`chat-template-fix`) was abandoned but not deleted. The residual rambling/fabrication is left as a documented limitation.
 - **Related finding, and the real action taken: the confidence signal's blind spot to confident fabrication is now directly addressed via a revived groundedness check**, not via the chat template. Re-running `backend/eval_calibration.py` after the fp16 nan-pruning fix (the original calibration run likely inherited that same bug, since the teammate's push never touched `pruner.py`) showed the entropy+consistency signal gives its *highest* confidence to the model's genuinely fabricated answers (e.g. an invented stock ticker, an invented sick-day count) — higher than correct answers — because a short, fluent, internally-consistent invention is indistinguishable from a short, fluent, internally-consistent correct answer to a signal that only measures the model's confidence in its own phrasing. See §10 below for the full investigation and the revived fix.
-- **News-article evaluation (`backend/eval_news_calibration.py`, 2026-10-12)** — the first evaluation on a corpus published after the model's training cutoff: four news articles indexed together (44 paragraph chunks), 288 questions (178 answerable with gold answers, 110 unanswerable), every question run under both baseline and pruned conditions, with a 20% calibration split and an 80% held-out test split. Headline numbers: pruning cut wrong answers from 84 to 72 (invented answers on unanswerable questions 64 to 51, clean refusals 39 to 51) with 70% less context, keeping the answer-bearing paragraph for 95% of answerable questions. The confidence signal is close to chance at telling right from wrong (AUC 0.57 against correctness in both conditions); adding groundedness (0.58 / 0.48) or measuring entropy on only the first few tokens (0.48-0.62) does not fix it; and the flag rate on the test split rose under pruning (45% to 54%) instead of falling. So on this set the project's core hypothesis, that pruning lowers the flag rate, is not supported, while pruning's direct effect on answer quality is. One untested lead: `generate()` returns scores after the 0.3 temperature is applied, and 83% of recorded per-token entropies are exactly zero. Two replacement measures were then tested on the same saved runs (`backend/eval_onset_confidence.py`, `backend/eval_onset_results.md`): answer-start decisiveness on the final prompt rises slightly under pruning (not significant with the generator's prompt, significant with the pruner's wording, where it is partly built in), and a trained probe over four signals shows no change. The frozen defaults were not changed. Full tables: `backend/eval_news_multi_results.md` (four articles) and `backend/eval_news_results.md` (the first article alone). Method and caveats: `docs/CHANGELOG.md` 2026-10-12.
+- **News-article evaluation (`backend/eval_news_calibration.py`, 2026-10-12)** — the main evaluation, on a corpus published after the model's training cutoff: four news articles indexed together (44 paragraph chunks), 288 questions (178 answerable with gold answers, 110 unanswerable), every question run under both baseline and pruned conditions, with a 20% calibration split and an 80% held-out test split.
+  - **Answer quality (the headline result).** Pruning cut wrong answers from 84 to 72: invented answers on unanswerable questions fell from 64 to 51 and clean refusals rose from 39 to 51 (20 fixed against 8 broken, exact McNemar p = 0.036), accuracy on answerable questions was unchanged (165 of 178 both ways), and the generator read 70% less context. The answer-bearing paragraph survived pruning for 95% of answerable questions.
+  - **Original confidence score.** Close to chance at telling right from wrong (AUC 0.57), and it fell under pruning (0.770 to 0.756), so the flag rate rose (45% to 54%). Groundedness, first-few-token entropy and a trained probe did not rescue it (`backend/eval_onset_confidence.py`).
+  - **Current confidence score (§3).** Rises slightly under pruning (0.781 to 0.788), flag rate 67% to 59% on the test split, AUC 0.61. Tuned on this set; confirmed in direction on the synthetic set (`backend/eval_synthetic_check.py`: 0.763 to 0.774, flag rate 74% to 62%).
+  - **Reading.** Pruning's effect on answers is supported. The project's original hypothesis, that pruning lowers the flag rate of an internal confidence signal, is supported only weakly and only for the revised signal.
+  - Full tables: `backend/eval_news_multi_results.md`, `backend/eval_onset_results.md`, `backend/eval_synthetic_check_results.md`, and `backend/eval_news_results.md` (the first article alone). Method and caveats: `docs/CHANGELOG.md` 2026-10-12.
+- **Generator bug fixed 2026-10-12.** `generate()`'s built-in `no_repeat_ngram_size` also counted the prompt, so the model could not copy names, dates or numbers from its evidence. Replaced by `AnswerOnlyNoRepeatNGram`. Several 2026-10-11 observations were artefacts of this (the collapse of the re-calibration to AUC 0.40, and the claim that fabrications score highest of any group).
 
 ## 8. Confidence-Gated Regeneration Loop (Implemented)
 As scoped in `docs/PROJECT_SPEC.md` §11, the regeneration loop operates as a confidence-gated fallback mechanism. Revised 2026-10-11 to match this section's original design exactly — an earlier merged version widened retrieval and re-ran IGP scoring from scratch on retry; fixed to reuse the ranking already computed during the original pruning pass instead (see `docs/CHANGELOG.md` 2026-10-11 for why).
 
-1. **Trigger Condition:** `combined_score < confidence_threshold` (0.67 since the 2026-10-12 score change, 0.82 before). Only applies when IGP pruning is also on (`use_pruning=True`) — there's nothing pruned-out to expand into when pruning is off.
+1. **Trigger Condition:** `combined_score < confidence_threshold` (0.85 since the 2026-10-12 score change, 0.82 before). Only applies when IGP pruning is also on (`use_pruning=True`) — there's nothing pruned-out to expand into when pruning is off.
 2. **Mechanism:**
    - **No new retrieval, no new scoring pass.** `prune_chunks()` already scores and ranks every retrieved candidate during the original pruning call, discarding everything below `keep_k`. On a flagged answer, `Pipeline.run()` pulls the next `keep_k` chunks by that same already-computed rank (`scored_records[keep_k : keep_k*2]`) and appends them to the originally-kept chunks.
    - Re-generates the answer with `generate_with_confidence()` on this expanded context and compares scores.
@@ -191,6 +210,8 @@ $$\boxed{1 \le k_{\text{keep}} \le k_{\text{retrieve}} \le N}$$
 - **Default Selection:** $k_{\text{keep}}^* = 3$.
 
 ## 10. Groundedness check (opt-in third confidence component, revived 2026-10-11)
+**Status 2026-10-12: dropped from the reported method.** On the four-article news evaluation it did not help (AUC 0.58 baseline, 0.48 pruned for the three-component score): it gives low scores to correct refusals, which no chunk entails, and high scores to invented answers that quote real sentences. The clean separation described below came from hand-written one-sentence claims and from runs made while the generator bug of §7 was active. The module stays in the code, off by default (`--groundedness`). The text below is kept as the record of why it was tried.
+
 Added to directly address the real gap found while re-validating calibration above: entropy+consistency cannot distinguish a confidently-stated correct answer from a confidently-stated fabrication, because both are short, fluent, and internally consistent across the 2 samples. This module checks a third, different thing — not how sure the model sounds, but whether what it said is actually supported by the retrieved evidence.
 
 **Method (`backend/src/groundedness.py`):**
