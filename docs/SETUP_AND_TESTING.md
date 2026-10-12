@@ -135,6 +135,15 @@ Each article `<key>` needs `data/raw/<key>.txt` (the article text, one paragraph
 
 `data/eval/<out>_manual_labels.json` holds hand-assigned outcomes for one specific set of sampled answers. If you regenerate the raw file, those labels no longer describe the answers and must be redone (or the file removed, which falls back to the cruder automatic judge).
 
+## 4b-2. Follow-up confidence measures
+
+```bash
+python eval_onset_confidence.py            # ~10 min on the 3050 Ti: one forward pass per saved run, then analyse
+python eval_onset_confidence.py --analyze  # seconds: analyse the saved measurements
+```
+
+Runs on top of the four-article results (needs `eval_news_multi_raw.jsonl`, `eval_news_multi_results.json` and the article texts in `data/raw/`). Writes `backend/eval_onset_results.md`. If the four-article run is regenerated, run this again without `--analyze`.
+
 ## 4c. Demonstrating pruning live on the news articles
 
 1. `streamlit run app.py`
