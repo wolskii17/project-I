@@ -132,6 +132,23 @@ Needs `data/raw/chennai_metro_2026-10-11.txt` (the article text, one paragraph p
 
 `data/eval/chennai_metro_manual_labels.json` holds hand-assigned outcomes for one specific set of sampled answers. If you regenerate `eval_news_raw.jsonl`, those labels no longer describe the answers and must be redone (or the file removed, which falls back to the cruder automatic judge).
 
+## 4c. Demonstrating pruning live on the news article
+
+1. `streamlit run app.py`
+2. In the sidebar, expand "Add custom documents", multi-select all 14 files in `data/raw/chennai_metro_demo_files/` and click "Index uploaded files" (one file per paragraph, so each lands as one clean chunk).
+3. Set `top_k` to 10 and `keep_k` to 3.
+4. Ask the same question with IGP pruning off, then on.
+
+Questions where the recorded run (`backend/eval_news_results.json`) showed baseline inventing an answer and pruned declining:
+- Which company manufactured the trains running on the Poonamallee-Vadapalani stretch?
+- Which agency detained Rahul Gandhi?
+- What is the estimated cost of the Godavari-Cauvery river-linking project?
+- What is the expected daily ridership of the Poonamallee-Vadapalani stretch?
+
+A question that works in both conditions: "What is the cost of the Poonamallee-Vadapalani Metro section?" A deliberate limitation to show: "How many coaches does each train on the Poonamallee-Vadapalani stretch have?" got "11 coaches" (taken from "11 stations") in both conditions.
+
+Answers are sampled, so a live run can differ from the recorded one. Rehearse the exact questions beforehand and keep `backend/eval_news_results.md` open as the fallback.
+
 ## 5. Testing status — read this before assuming there's a test suite
 
 **There is still no automated `pytest`/`unittest` suite.** What "testing" currently means for this project:
