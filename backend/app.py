@@ -586,10 +586,9 @@ if active_result is not None:
     m1, m2, m3 = st.columns(3)
     with m1:
         st.metric(
-            label="Answer-start entropy",
+            label="Entropy",
             value=f"{result['entropy']:.3f}",
-            help="How unsure the model is about the first word of its answer, given the evidence. "
-                 "Lower = more decisive. Diagnostic input to the formula -- not itself a flagging threshold"
+            help="Diagnostic input to the formula -- not itself a flagging threshold"
         )
     with m2:
         st.metric(

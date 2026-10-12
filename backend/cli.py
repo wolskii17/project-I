@@ -78,7 +78,7 @@ def ask(
     no_prune: bool = typer.Option(False, "--no-prune", help="Run baseline without IGP pruning"),
     entropy_scale: float = typer.Option(
         1.66, "--entropy-scale",
-        help="Normalization scale for answer-start entropy inside the confidence formula. Tuned to 1.66 on the news evaluation set."
+        help="Normalization scale for token entropy inside the confidence formula. Tuned to 1.66 on the news evaluation set."
     ),
     confidence_threshold: float = typer.Option(
         0.67, "--confidence-threshold", "-c",
@@ -150,7 +150,7 @@ def ask(
     score_pct = result["combined_score"] * 100
     risk_pct = result["hallucination_risk"] * 100
     confidence_body = (
-        f"Answer-start Entropy    : [bold]{result['entropy']:.4f}[/bold] (lower = more decisive; diagnostic input, not a threshold itself)\n"
+        f"Predictive Token Entropy : [bold]{result['entropy']:.4f}[/bold] (diagnostic input, not a threshold itself)\n"
         f"Semantic Consistency    : [bold]{result['consistency']:.4f}[/bold] (diagnostic input, not a threshold itself)\n"
     )
     if result.get("groundedness") is not None:
