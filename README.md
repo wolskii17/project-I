@@ -82,6 +82,7 @@ Evaluated on a multi-entity benchmark corpus ($N = 36$ chunks across 5 corporate
 ├── backend/                       # Active implementation and evaluation suite
 │   ├── app.py                     # Interactive Streamlit Web Application
 │   ├── cli.py                     # Typer / Rich Command-Line Interface
+│   ├── api.py                     # HTTP API for the React frontend
 │   ├── src/                       # Core pipeline modules
 │   │   ├── chunker.py             # Stage 1: Sliding-window chunker
 │   │   ├── embedder.py            # Stage 2: all-MiniLM-L6-v2 + FAISS indexing
@@ -106,6 +107,7 @@ Evaluated on a multi-entity benchmark corpus ($N = 36$ chunks across 5 corporate
 │   ├── CHANGELOG.md               # Chronological project history and milestone log
 │   └── SETUP_AND_TESTING.md       # Environment setup and testing reference
 │
+├── frontend/                      # React chat UI (Vite + Tailwind), talks to backend/api.py
 ├── indexes/                       # Serialized FAISS indices and indexed chunk metadata
 ├── data/                          # Raw, processed, and evaluation QA benchmark data
 └── report/                        # IEEE Access paper drafts and presentation assets
@@ -145,7 +147,18 @@ Open `http://localhost:8501` to access:
 - **Sequential Regeneration Comparison:** Observe the initial poor response side-by-side with the improved regenerated response when confidence falls below $\tau = 0.85$.
 - **Custom Document Ingestion:** Drag and drop custom `.txt`, `.docx`, or `.pdf` files to index on the fly.
 
-### 3. Run via Command-Line Interface (CLI)
+### 3. Run the React Frontend
+
+```bash
+# in backend/ (WSL2 venv)
+python api.py                 # API on http://localhost:8000
+
+# in frontend/ (Windows, Node 22)
+npm install && npm run dev    # page on http://localhost:8443
+```
+Ask a question, attach documents to index them, and switch between **Compare**, **IGP pruned** and **Baseline**. Each answer shows its confidence score and the evidence that was kept or pruned. Full steps, including a one-process demo mode: `docs/SETUP_AND_TESTING.md` section 4.
+
+### 4. Run via Command-Line Interface (CLI)
 
 ```bash
 # Query with calibrated treatment (IGP Pruning, k_retrieve=10, k_keep=3)
