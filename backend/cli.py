@@ -77,12 +77,12 @@ def ask(
     keep_k: int = typer.Option(3, "--keep-k", "-m", help="Chunks to retain after IGP pruning"),
     no_prune: bool = typer.Option(False, "--no-prune", help="Run baseline without IGP pruning"),
     entropy_scale: float = typer.Option(
-        0.16, "--entropy-scale",
-        help="Normalization scale for token entropy inside the confidence formula. Calibrated to 0.16."
+        1.66, "--entropy-scale",
+        help="Normalization scale for answer-start entropy inside the confidence formula. Tuned to 1.66 on the news evaluation set."
     ),
     confidence_threshold: float = typer.Option(
-        0.82, "--confidence-threshold", "-c",
-        help="Flag LOW CONFIDENCE when the combined score falls below this. Calibrated to 0.82 via ROC/Youden's J."
+        0.67, "--confidence-threshold", "-c",
+        help="Flag Not Confident when the combined score falls below this. Set to 0.67 via ROC/Youden's J on the news calibration split."
     ),
     use_regen: bool = typer.Option(
         False, "--regen",
@@ -150,7 +150,7 @@ def ask(
     score_pct = result["combined_score"] * 100
     risk_pct = result["hallucination_risk"] * 100
     confidence_body = (
-        f"Predictive Token Entropy : [bold]{result['entropy']:.4f}[/bold] (diagnostic input, not a threshold itself)\n"
+        f"Answer-start Entropy    : [bold]{result['entropy']:.4f}[/bold] (lower = more decisive; diagnostic input, not a threshold itself)\n"
         f"Semantic Consistency    : [bold]{result['consistency']:.4f}[/bold] (diagnostic input, not a threshold itself)\n"
     )
     if result.get("groundedness") is not None:

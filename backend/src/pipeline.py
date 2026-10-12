@@ -62,8 +62,8 @@ class Pipeline:
         top_k: int = 10,
         keep_k: int = 3,
         use_pruning: bool = True,
-        entropy_scale: float = 0.16,
-        confidence_threshold: float = 0.82,
+        entropy_scale: float = 1.66,
+        confidence_threshold: float = 0.67,
         use_regen: bool = False,
         use_groundedness: bool = False,
         groundedness_scale: float = 0.1
@@ -194,6 +194,7 @@ class Pipeline:
             "answer": final_result["answer"],
             "sample2": final_result["sample2"],
             "entropy": final_result["entropy"],
+            "answer_entropy": final_result.get("answer_entropy"),
             "token_entropies": final_result.get("token_entropies"),
             "consistency": final_result["consistency"],
             "groundedness": final_result.get("groundedness"),

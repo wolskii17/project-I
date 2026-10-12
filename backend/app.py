@@ -402,13 +402,13 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("### Confidence Scoring")
-    entropy_scale = st.slider("Entropy normalization scale", min_value=0.05, max_value=2.0, value=0.16, step=0.05,
+    entropy_scale = st.slider("Entropy normalization scale", min_value=0.1, max_value=4.0, value=1.66, step=0.01,
                            help="Reference scale used INSIDE the confidence formula to normalize raw entropy into 0-1. "
-                                "This is a math parameter, not a standalone pass/fail threshold. Calibrated to 0.16 "
-                                "via ROC/Youden's J evaluation run.")
-    confidence_th = st.slider("Confidence threshold", min_value=0.0, max_value=1.0, value=0.82, step=0.05,
+                                "This is a math parameter, not a standalone pass/fail threshold. Tuned to 1.66 "
+                                "on the news evaluation set.")
+    confidence_th = st.slider("Confidence threshold", min_value=0.0, max_value=1.0, value=0.67, step=0.01,
                                help="The only flagging decision: the answer is flagged Not Confident when the single "
-                                    "combined score falls below this. Calibrated to 0.82 via ROC/Youden's J evaluation run.")
+                                    "combined score falls below this. Set to 0.67 via ROC/Youden's J on the news calibration split.")
 
     st.markdown("---")
     st.markdown("### Regeneration Loop")
@@ -586,9 +586,10 @@ if active_result is not None:
     m1, m2, m3 = st.columns(3)
     with m1:
         st.metric(
-            label="Entropy",
+            label="Answer-start entropy",
             value=f"{result['entropy']:.3f}",
-            help="Diagnostic input to the formula -- not itself a flagging threshold"
+            help="How unsure the model is about the first word of its answer, given the evidence. "
+                 "Lower = more decisive. Diagnostic input to the formula -- not itself a flagging threshold"
         )
     with m2:
         st.metric(
@@ -611,7 +612,7 @@ if active_result is not None:
         st.markdown("---")
         st.markdown(
             "**Formula:**  \n"
-            r"$\text{Score} = 0.5 \times \text{NormEntropyConf} + 0.5 \times \text{Consistency}$  \n"
+            r"$\text{Score} = 0.7 \times \text{NormEntropyConf} + 0.3 \times \text{Consistency}$  \n"
             f"- Norm entropy confidence: `{max(0.0, min(1.0, 1.0 - (result['entropy'] / (2.0 * max(entropy_scale, 1e-5))))):.3f}`  \n"
             f"- Semantic consistency: `{result['consistency']:.3f}`  \n"
             f"- Flagged Not Confident when combined score < **{confidence_th}** (the only decision rule -- "

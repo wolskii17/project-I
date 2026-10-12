@@ -151,7 +151,7 @@ No paid cloud resources required for the core project. Total cost target: ₹0. 
 ## 11. Phase 2 stretch goal — confidence-gated regeneration (Completed, October 2026)
 The confidence-gated regeneration loop suggested by the guide has been successfully implemented and integrated:
 
-1. **Trigger Condition:** Evaluated against the frozen, calibrated threshold: `combined_score < 0.82`.
+1. **Trigger Condition:** Evaluated against the confidence threshold: `combined_score < 0.67` (0.82 before the 2026-10-12 change of confidence score, see `docs/ARCHITECTURE.md` §3).
 2. **Mechanism (Differentiated from HAARAG):**
    - **Internal Uncertainty Trigger:** Fired exclusively by the model's internal token entropy and 2-sample consistency check, not external surface-level cosine similarity.
    - **IGP-Driven Evidence Expansion:** On retry, the candidate retrieval pool widens ($top\_k \times 2 = 20$), and Information Gain Pruning re-evaluates all candidates to select the top $keep\_k = 3$ highest utility chunks.

@@ -37,7 +37,9 @@ For each question, after FAISS retrieves the top-N candidates (e.g. N=10):
 ## 3. Confidence / Hallucination Signal
 Cost-adapted substitute for Paper B's full attention-divergence probe (see `docs/PROJECT_SPEC.md` §3, Paper B implementation note, for why).
 
-**Signal composition** — two components:
+**Revised 2026-10-12 — read this first.** The score is now `confidence = 0.7 * normalized(answer-start entropy) + 0.3 * consistency`, flagged when below 0.67, with `normalized(H) = clamp(1 - H / (2 * 1.66))`. Component (a) below is no longer the entropy in the score. It has been replaced by the **answer-start entropy**: one forward pass on the kept evidence and the question (the pruner's bare `Context: ... Question: ... Answer:` wording), entropy of the prediction for the first answer token, on raw logits. This is the measurement §2 makes per chunk, applied to the whole kept context. Reason for the change: on the four-article news evaluation, mean token entropy over the generated answer fell under pruning and barely tracked correctness, because it is measured after the 0.3 sampling temperature has pushed most tokens to zero entropy and is averaged over about 100 tokens of mostly boilerplate. The new score rises slightly under pruning (0.610 to 0.623, t = +1.9, higher on 60% of questions) and tracks correctness a little better (AUC 0.61 against 0.57). Its weight and prompt wording were tuned on that same evaluation set and are not independently validated. Full numbers and caveats: `docs/CHANGELOG.md` 2026-10-12 and `backend/eval_onset_results.md` §3. The rest of this section describes the original design and the calibration procedure, which still applies.
+
+**Signal composition (original design)** — two components:
 - **(a) Token-level predictive entropy** — mean entropy (or negative mean log-prob) over the generated answer's tokens, from the same `generate()` call used to produce the final answer.
 - **(b) Two-sample low-temperature consistency** — generate the answer *twice* at a low (non-zero) temperature; embed both with `sentence-transformers` and compute cosine similarity. Disagreement between the two samples, even at low temperature, signals model uncertainty (this is the specific, deliberate use of temperature noted in `docs/PROJECT_SPEC.md` §9).
 
@@ -147,6 +149,7 @@ All five pipeline stages, calibration procedures, and secondary experiments exis
 - **Confidence signal & Threshold Calibration (`backend/src/generator.py`, `backend/eval_calibration.py`)** — calibrated via ROC curve analysis and Youden's J statistic over a 50-question evaluation dataset (30 in-corpus answerable, 20 out-of-corpus hallucination traps):
   - `CALIBRATED_ENTROPY_SCALE = 0.16`
   - `CALIBRATED_THRESHOLD = 0.82`
+  - **Superseded 2026-10-12** by the answer-start-entropy score (§3): scale 1.66, weight 0.7 / 0.3, threshold 0.67. The two values above belong to the previous score.
   - Yields optimal Youden's J separation between grounded answers and hallucinated outputs.
 - **Confidence-Gated Regeneration Loop (`backend/src/pipeline.py`, `backend/app.py`)** — **fully implemented** (see §8). Automatically triggers on low-confidence answers (`combined_score < 0.82`) when enabled, expanding the context with the next-ranked chunks IGP already scored but pruned out (no new retrieval or scoring pass — reworked 2026-10-11 from an earlier version that re-retrieved and re-scored a wider pool, to match this section's original design). UI and CLI (`--regen`) both display the initial poor response alongside the retry outcome.
 - **Empirical Hyperparameter Tuning (`backend/eval_k_sweep.py`, `backend/IGP_RAG_KSweep_1.ipynb`, `k_sweep_results_1.json`)** — **fully implemented and verified** (see §9). Settled defaults: $k_{\text{retrieve}} = 10$ (100% ground-truth retrieval recall) and $k_{\text{keep}} = 3$ (maximum confidence separation $\Delta = 0.0624$, lowest predictive entropy $0.1059$).
@@ -158,7 +161,7 @@ All five pipeline stages, calibration procedures, and secondary experiments exis
 ## 8. Confidence-Gated Regeneration Loop (Implemented)
 As scoped in `docs/PROJECT_SPEC.md` §11, the regeneration loop operates as a confidence-gated fallback mechanism. Revised 2026-10-11 to match this section's original design exactly — an earlier merged version widened retrieval and re-ran IGP scoring from scratch on retry; fixed to reuse the ranking already computed during the original pruning pass instead (see `docs/CHANGELOG.md` 2026-10-11 for why).
 
-1. **Trigger Condition:** `combined_score < 0.82` (the exact frozen, calibrated threshold). Only applies when IGP pruning is also on (`use_pruning=True`) — there's nothing pruned-out to expand into when pruning is off.
+1. **Trigger Condition:** `combined_score < confidence_threshold` (0.67 since the 2026-10-12 score change, 0.82 before). Only applies when IGP pruning is also on (`use_pruning=True`) — there's nothing pruned-out to expand into when pruning is off.
 2. **Mechanism:**
    - **No new retrieval, no new scoring pass.** `prune_chunks()` already scores and ranks every retrieved candidate during the original pruning call, discarding everything below `keep_k`. On a flagged answer, `Pipeline.run()` pulls the next `keep_k` chunks by that same already-computed rank (`scored_records[keep_k : keep_k*2]`) and appends them to the originally-kept chunks.
    - Re-generates the answer with `generate_with_confidence()` on this expanded context and compares scores.

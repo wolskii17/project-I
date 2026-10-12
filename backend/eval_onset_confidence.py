@@ -12,6 +12,10 @@ Two follow-up confidence measures, tested on the runs already saved by eval_news
    (token entropy, consistency, answer-start decisiveness, context information gain), trained on
    baseline runs only. Every question is scored by a probe that never saw that question.
 
+3. The score the pipeline adopted on 2026-10-12: ENTROPY_WEIGHT x normalised answer-start
+   entropy (pruner's prompt wording) + the rest x consistency. Shown for every weight, and with
+   a calibrate-on-some-questions, test-on-the-rest check of how much of the rise survives.
+
     python eval_onset_confidence.py            # ~10 min on the 3050 Ti, then analyse
     python eval_onset_confidence.py --analyze  # seconds: analyse the saved measurements
 """
@@ -38,6 +42,12 @@ INSTRUCTION = (
 # "gen" = the generator's prompt, named as the primary measure before any results were seen.
 # "igp" = the pruner's prompt wording, reported as a sensitivity check.
 WORDINGS = {"gen": "generator's prompt (primary)", "igp": "pruner's prompt wording (sensitivity check)"}
+# The adopted score's settings; keep in step with generator.py (ENTROPY_WEIGHT and the defaults
+# of generate_with_confidence).
+ADOPTED_WEIGHT = 0.7
+ADOPTED_SCALE = 1.66
+ADOPTED_THRESHOLD = 0.67
+
 PROBE_FEATURES = ["token entropy", "consistency", "answer-start decisiveness", "context information gain"]
 
 
@@ -159,6 +169,63 @@ def analyze():
         summary["weights"] = dict(zip(PROBE_FEATURES, [float(w_) for w_ in full[-1].coef_[0]]))
         results["probes"][f"Probe using the {WORDINGS[w]}"] = summary
 
+    # ---- 3. the adopted score, every weight, and a calibrate-then-test check
+    start = {w: {c: np.array([O[(i, c)][w]["entropy"] for i in ids]) for c in conditions} for w in WORDINGS}
+    consistency = {c: np.clip([R[(i, c)]["consistency"] for i in ids], 0, 1) for c in conditions}
+    token_entropy = {c: np.array([R[(i, c)]["entropy"] for i in ids]) for c in conditions}
+
+    def blend(entropy, weight, scale):
+        return {c: weight * np.clip(1 - entropy[c] / (2 * scale), 0, 1) + (1 - weight) * consistency[c] for c in conditions}
+
+    results["sweep"] = {f"{w:.1f}": summarise(blend(start["igp"], w, ADOPTED_SCALE)) for w in np.arange(0, 1.01, 0.1)}
+    adopted = blend(start["igp"], ADOPTED_WEIGHT, ADOPTED_SCALE)
+    test = split == "test"
+    adopted_flags = {}
+    for c in conditions:
+        flagged = adopted[c][test] < ADOPTED_THRESHOLD
+        wrong = correct[c][test] == 0
+        adopted_flags[c] = (float(flagged.mean()), int((flagged & wrong).sum()), int(wrong.sum()),
+                            int((flagged & ~wrong).sum()), int((~wrong).sum()))
+
+    # Choose the entropy formula and the weight on four fifths of the questions, measure the rise
+    # on the remaining fifth, and repeat over many random splits.
+    formulas = {"whole-answer token entropy": token_entropy, "answer-start entropy, generator's prompt": start["gen"],
+                "answer-start entropy, pruner's wording": start["igp"]}
+    configs = [(name, round(0.1 * k, 1)) for name in formulas for k in range(11)]
+
+    def t_stat(d):
+        return d.mean() / (d.std(ddof=1) / math.sqrt(len(d)))
+
+    def scored(config, train):
+        entropy = formulas[config[0]]
+        scale = float(np.median(entropy["baseline"][train & (correct["baseline"] == 0)]))
+        return blend(entropy, config[1], scale)
+
+    criteria = {
+        "separating right from wrong on the baseline (the goal the threshold calibration uses)":
+            lambda s, m: roc_auc_score(correct["baseline"][m], s["baseline"][m]),
+        "largest rise under pruning": lambda s, m: t_stat((s["pruned"] - s["baseline"])[m]),
+    }
+    results["cross_validated"] = {}
+    for crit_name, crit in criteria.items():
+        picks, ts, highs = {}, [], []
+        for rep in range(40):
+            folds = np.random.RandomState(rep).permutation(len(ids)) % 5
+            dz = np.zeros(len(ids))
+            for fold in range(5):
+                train, held = folds != fold, folds == fold
+                best = max(configs, key=lambda cfg: crit(scored(cfg, train), train))
+                picks[best] = picks.get(best, 0) + 1
+                s = scored(best, train)
+                d = s["pruned"] - s["baseline"]
+                dz[held] = d[held] / d[train].std(ddof=1)        # puts differently-scaled folds on one scale
+            ts.append(t_stat(dz))
+            highs.append(float(np.mean(dz > 0)))
+        top = sorted(picks.items(), key=lambda kv: -kv[1])[:3]
+        results["cross_validated"][crit_name] = {
+            "chosen": "; ".join(f"{k[0]}, weight {k[1]:.1f} ({100 * v / 200:.0f}% of splits)" for k, v in top),
+            "t": float(np.mean(ts)), "t_min": float(min(ts)), "t_max": float(max(ts)), "higher": float(np.mean(highs))}
+
     old = {c: np.array([R[(i, c)]["score_2c"] for i in ids]) for c in conditions}
     results["measures"]["Original score (entropy + consistency), for reference"] = summarise(old)
     actual = {k: (float(correct["baseline"][m].mean()), float(correct["pruned"][m].mean())) for k, m in kinds.items()}
@@ -185,6 +252,24 @@ def analyze():
     out += ["", "Probe weights on standardised features (fit on all baseline runs, for reading only):", ""]
     for name, s in results["probes"].items():
         out.append(f"- {name}: " + ", ".join(f"{f} {w:+.2f}" for f, w in s["weights"].items()))
+    out += ["", "## 3. The adopted score: weight x answer-start entropy part + (1 - weight) x consistency", "",
+            f"Pruner's prompt wording, entropy scale {ADOPTED_SCALE}. The pipeline uses weight {ADOPTED_WEIGHT} and threshold "
+            f"{ADOPTED_THRESHOLD}. The weight was chosen by looking at this table, i.e. on the same questions it is reported on.", "",
+            "| Weight on entropy | Mean, baseline | Mean, pruned | Change (t), all 288 | Pruned higher on | AUC vs correctness (baseline / pruned) | Held-out flag rate (baseline / pruned) |",
+            "|---|---|---|---|---|---|---|"]
+    for w, s in results["sweep"].items():
+        p = s["paired"]["all"]
+        mark = " (adopted)" if abs(float(w) - ADOPTED_WEIGHT) < 1e-9 else ""
+        out.append(f"| {w}{mark} | {p['baseline']:.3f} | {p['pruned']:.3f} | {p['change']:+.4f} (t = {p['t']:+.1f}) | "
+                   f"{100 * p['pruned_higher']:.0f}% | {s['auc']['baseline']:.3f} / {s['auc']['pruned']:.3f} | "
+                   f"{100 * s['flags']['baseline']['flag_rate']:.0f}% / {100 * s['flags']['pruned']['flag_rate']:.0f}% |")
+    out += ["", f"At the adopted weight and the pipeline's threshold of {ADOPTED_THRESHOLD}, on the {int(test.sum())} test-split questions: "
+            + "; ".join(f"{c}: flagged {100 * a:.0f}%, wrong answers caught {b}/{n}, correct answers flagged {d}/{m}"
+                        for c, (a, b, n, d, m) in adopted_flags.items()) + ".", "",
+            "Calibrate-then-test check (formula and weight chosen on four fifths of the questions, rise measured on the other fifth, 40 random splits):", ""]
+    for crit_name, cv in results["cross_validated"].items():
+        out.append(f"- Chosen for {crit_name}: {cv['chosen']}. Rise on the unseen questions: t = {cv['t']:+.2f} "
+                   f"(range {cv['t_min']:+.1f} to {cv['t_max']:+.1f}), pruned higher on {100 * cv['higher']:.0f}%.")
     out += ["", "Held-out flag rate: threshold picked by Youden's J on the calibration split of the baseline run, "
             "applied unchanged to both conditions on the test split. |t| above about 2 is statistically significant; "
             "several measures are compared here, so a single t near 2 is weak evidence."]

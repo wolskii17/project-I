@@ -37,9 +37,9 @@ ALL_ARTICLES = ["chennai_metro", "breakfast_scheme", "cricket_t20i", "sitharaman
 
 TOP_K = 10
 KEEP_K = 3
-ENTROPY_SCALE = 0.16        # current frozen default
+ENTROPY_SCALE = 0.16        # scale of the original whole-answer-entropy score analysed here (not the pipeline default any more)
 GROUNDEDNESS_SCALE = 0.1    # current default
-FROZEN_THRESHOLD = 0.82     # current frozen default
+FROZEN_THRESHOLD = 0.82     # threshold of that original score
 SEED = 1000
 CALIBRATION_EVERY = 5       # every 5th question of each article/type goes to the calibration split (20%)
 
@@ -141,7 +141,6 @@ def collect(articles, out):
                 top_k=TOP_K,
                 keep_k=KEEP_K,
                 use_pruning=use_pruning,
-                entropy_scale=ENTROPY_SCALE,
                 confidence_threshold=0.0,   # collect raw scores only, flag nothing
                 use_groundedness=True,
                 groundedness_scale=GROUNDEDNESS_SCALE,
@@ -152,7 +151,10 @@ def collect(articles, out):
                 "question": q["question"],
                 "answer": res["answer"],
                 "sample2": res["sample2"],
-                "entropy": res["entropy"],
+                # "entropy" here is the mean token entropy over the generated answer, which is what
+                # the analysis below (and the hand-labelled raw files) mean by it.
+                "entropy": res["answer_entropy"],
+                "start_entropy": res["entropy"],
                 "token_entropies": res.get("token_entropies"),
                 "consistency": res["consistency"],
                 "groundedness": res["groundedness"],
