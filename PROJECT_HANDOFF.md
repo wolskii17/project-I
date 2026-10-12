@@ -6,6 +6,12 @@ This file's only job: say what happened last session and what to do next.
 
 ---
 
+## Two unmerged branches exist (note added 2026-10-12, evening) — read before working on `main`
+
+- **`adaptive-chunks`: an experiment awaiting the user's review. The full context is in `PROJECT_HANDOFF.md` and `CLAUDE.md` ON THAT BRANCH (`git checkout adaptive-chunks`).** The user asked to try choosing the number of chunks per question by entropy instead of always keeping 3. It was built and evaluated on the 288 news questions and did not help (82 and 74 wrong answers for its two versions, against 72 for fixed-3 pruning). The user asked that nothing be merged or put in the report until they have checked the results.
+- **`regen-loop`: abandoned.** A multi-round regeneration loop the user asked for, tried, and rejected ("the regeneration results were not good"). Kept for the record only.
+- `main` itself is unchanged by either: it has the React frontend, fixed-3 pruning, and the single optional retry.
+
 ## Update, later on 2026-10-12 (read this before the section below)
 
 - **`news-eval-calibration` is merged into `main`.** The line below saying it is not merged is out of date. Nothing has been pushed to the `teammate` remote.
