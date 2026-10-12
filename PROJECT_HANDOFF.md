@@ -10,8 +10,9 @@ This file's only job: say what happened last session and what to do next.
 
 - **`news-eval-calibration` is merged into `main`.** The line below saying it is not merged is out of date. Nothing has been pushed to the `teammate` remote.
 - **Current branch is `frontend-api`, not merged.** It connects Kailash's React design in `frontend/` to the pipeline through a new `backend/api.py`. Run steps: `docs/SETUP_AND_TESTING.md` section 4. Design notes: `docs/ARCHITECTURE.md` section 11.
-- **The user has not yet said whether this frontend is good enough.** The instruction was: try Kailash's design first, and build a new one only if it is not good. Ask for that verdict before doing more frontend work, and before merging the branch.
-- **`data/raw/` is still gitignored.** The user asked why. A commit that added the article texts was stopped by the permission system, so it was backed out. The GitHub repo appears to be private, which weakens the copyright reason for ignoring them. It needs an explicit yes from the user to commit them.
+- **The user tried the frontend and said the style is good and should be kept.** They asked for it to use the empty side space and be easier to read on a projector; the column was widened and the text now scales with the window. They have not yet looked at that change. Ask before merging `frontend-api`.
+- **Push to the `teammate` remote: the user said to wait.**
+- **`data/raw/` is still gitignored.** The user asked why. A commit that added the article texts was stopped by the permission system, so it was backed out. The GitHub repo appears to be private, which weakens the copyright reason for ignoring them. The user asked what the consequences would be and was told there are none in practice for a private repo. They have not yet said yes, so the files are still not committed.
 - **Stale thresholds in the docs were corrected** (0.67 and 0.82 where the code uses 0.85).
 - **The project report does not mention the frontend yet.**
 - The index in `indexes/` is the 6-chunk Kinaxis demo corpus. The news files were indexed during testing and the original index was put back afterwards.

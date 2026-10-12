@@ -57,7 +57,7 @@ export default function Sidebar({ defaultExpanded }: { defaultExpanded: boolean 
   return (
     <aside
       className={`flex shrink-0 flex-col bg-white text-black transition-[width] duration-300 ${
-        expanded ? "w-[260px]" : "w-[70px]"
+        expanded ? "w-[clamp(260px,17vw,320px)]" : "w-[70px]"
       }`}
     >
       {/* Rail header */}
@@ -94,12 +94,12 @@ export default function Sidebar({ defaultExpanded }: { defaultExpanded: boolean 
       {/* Expanded: chat list */}
       {expanded && (
         <div className="min-h-0 flex-1 overflow-y-auto px-2">
-          <p className="px-2 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wide text-black/40">Previous chats</p>
-          {chats.length === 0 && <p className="px-2 py-1 text-[13px] text-black/40">Nothing yet. Ask a question to start.</p>}
+          <p className="px-2 pb-2 pt-1 text-label font-semibold uppercase tracking-wide text-black/40">Previous chats</p>
+          {chats.length === 0 && <p className="px-2 py-1 text-meta text-black/40">Nothing yet. Ask a question to start.</p>}
           {chats.map((c) => (
             <div
               key={c.id}
-              className={`group relative mb-1 flex items-center gap-2 rounded-lg px-2 py-2 text-[13px] transition-colors ${
+              className={`group relative mb-1 flex items-center gap-2 rounded-lg px-2 py-2 text-meta transition-colors ${
                 c.id === activeId ? "bg-black/8" : "hover:bg-black/5"
               }`}
             >
@@ -138,7 +138,7 @@ export default function Sidebar({ defaultExpanded }: { defaultExpanded: boolean 
                       setRenamingId(c.id)
                       setMenuFor(null)
                     }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-black/80 hover:bg-black/5"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-meta text-black/80 hover:bg-black/5"
                   >
                     <PencilIcon />
                     Rename
@@ -151,7 +151,7 @@ export default function Sidebar({ defaultExpanded }: { defaultExpanded: boolean 
                       setMenuFor(null)
                       if (wasActive && isLast) navigate("/")
                     }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-red-500 hover:bg-black/5"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-meta text-red-500 hover:bg-black/5"
                   >
                     <TrashIcon />
                     Delete
@@ -166,22 +166,22 @@ export default function Sidebar({ defaultExpanded }: { defaultExpanded: boolean 
       {/* Expanded: knowledge base and model status */}
       {expanded && (
         <div className="border-t border-black/8 px-4 py-4">
-          <p className="pb-2 text-[11px] font-semibold uppercase tracking-wide text-black/40">Knowledge base</p>
-          <div className="flex items-center gap-2 text-[13px] text-black/80">
+          <p className="pb-2 text-label font-semibold uppercase tracking-wide text-black/40">Knowledge base</p>
+          <div className="flex items-center gap-2 text-meta text-black/80">
             <span className={`size-2 shrink-0 rounded-full ${info.dot}`} />
             <span>{info.label}</span>
           </div>
-          {info.detail && <p className="mt-1 break-words pl-4 text-[12px] leading-snug text-black/50">{info.detail}</p>}
+          {info.detail && <p className="mt-1 break-words pl-4 text-small leading-snug text-black/50">{info.detail}</p>}
 
           <input ref={fileInputRef} type="file" multiple accept=".txt,.pdf,.docx" onChange={replaceDocuments} className="hidden" />
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={!online || busy}
-            className="mt-3 w-full rounded-lg border border-black/15 px-3 py-1.5 text-[12px] font-medium text-black/80 transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-40"
+            className="mt-3 w-full rounded-lg border border-black/15 px-3 py-1.5 text-small font-medium text-black/80 transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Replace documents
           </button>
-          {indexMessage && <p className="mt-2 text-[12px] leading-snug text-black/50">{indexMessage}</p>}
+          {indexMessage && <p className="mt-2 text-small leading-snug text-black/50">{indexMessage}</p>}
         </div>
       )}
     </aside>

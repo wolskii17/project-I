@@ -41,9 +41,9 @@ export default function Home() {
 
       {/* Centered circular card */}
       <div className="relative flex size-full min-w-0 items-center justify-center p-6">
-        <div className="flex aspect-square w-[500px] max-w-[92vw] shrink-0 flex-col items-center justify-center rounded-full bg-white shadow-[0_20px_60px_-15px_rgba(20,26,80,0.45)]">
-          <div className="flex w-[400px] max-w-[80%] flex-col items-center">
-            <h1 className="text-[52px] font-extrabold leading-none tracking-tight text-black">Insights.</h1>
+        <div className="flex aspect-square w-[clamp(500px,36vw,700px)] max-w-[min(92vw,86vh)] shrink-0 flex-col items-center justify-center rounded-full bg-white shadow-[0_20px_60px_-15px_rgba(20,26,80,0.45)]">
+          <div className="flex w-[80%] flex-col items-center">
+            <h1 className="text-[clamp(52px,3.7vw,72px)] font-extrabold leading-none tracking-tight text-black">Insights.</h1>
 
             <form
               onSubmit={(e) => {
@@ -65,7 +65,7 @@ export default function Home() {
                   }}
                   placeholder="Ask a question about your documents…"
                   rows={3}
-                  className="w-full resize-none bg-transparent pb-8 pr-1 align-top text-[14px] leading-relaxed text-black placeholder:text-neutral-400 focus:outline-none"
+                  className="w-full resize-none bg-transparent pb-8 pr-1 align-top text-body leading-relaxed text-black placeholder:text-neutral-400 focus:outline-none"
                 />
 
                 {attachedFiles.length > 0 && (
@@ -104,15 +104,15 @@ export default function Home() {
               </div>
             </form>
 
-            <p className="mt-3 h-4 text-center text-[12px] text-neutral-500">{hint}</p>
+            <p className="mt-3 h-4 text-center text-small text-neutral-500">{hint}</p>
           </div>
         </div>
       </div>
 
       {/* Bottom-right footer */}
       <div className="absolute bottom-6 right-6 text-right leading-tight">
-        <p className="text-[12px] font-bold text-white">Insights.</p>
-        <p className="text-[11px] font-normal text-white/70">Evidence pruning for answers you can check.</p>
+        <p className="text-small font-bold text-white">Insights.</p>
+        <p className="text-label font-normal text-white/70">Evidence pruning for answers you can check.</p>
       </div>
     </div>
   )

@@ -31,7 +31,7 @@ export default function ChatInterface() {
   const modelLoaded = online && status.model_loaded
   // Two answers side by side need more room than one.
   const wide = settings.mode === "compare" || activeChat.turns.some((t) => t.mode === "compare")
-  const column = wide ? "max-w-[1040px]" : "max-w-[720px]"
+  const column = wide ? "max-w-[1680px]" : "max-w-[980px]"
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files ?? [])
@@ -58,7 +58,7 @@ export default function ChatInterface() {
     setEditingId(null)
   }
 
-  const smallButton = "flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+  const smallButton = "flex items-center gap-1.5 rounded-md px-2 py-1 text-small hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
 
   return (
     <div className="flex size-full overflow-hidden bg-canvas">
@@ -66,24 +66,24 @@ export default function ChatInterface() {
 
       {/* Conversation column */}
       <main className="relative flex min-w-0 flex-1 justify-center">
-        <div className={`flex w-full flex-col px-6 transition-[max-width] duration-300 ${column}`}>
+        <div className={`flex w-full flex-col px-6 2xl:px-10 transition-[max-width] duration-300 ${column}`}>
           <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-4 pt-8">
             {activeChat.turns.length === 0 && (
-              <div className="flex flex-1 items-center justify-center text-[14px] text-white/60">Ask something to get started.</div>
+              <div className="flex flex-1 items-center justify-center text-body text-white/60">Ask something to get started.</div>
             )}
 
             {activeChat.turns.map((turn) => (
               <div key={turn.id} className="flex flex-col gap-3">
                 {/* The question */}
                 <div>
-                  <div className="rounded-2xl bg-white p-4 text-[14px] leading-relaxed text-black">
+                  <div className="rounded-2xl bg-white p-4 text-body leading-relaxed text-black 2xl:p-5">
                     {editingId === turn.id ? (
                       <textarea
                         ref={focusAtEnd}
                         value={editDraft}
                         onChange={(e) => setEditDraft(e.target.value)}
                         rows={2}
-                        className="w-full resize-none bg-transparent text-[14px] leading-relaxed text-black focus:outline-none"
+                        className="w-full resize-none bg-transparent text-body leading-relaxed text-black focus:outline-none"
                       />
                     ) : (
                       <>
@@ -152,7 +152,7 @@ export default function ChatInterface() {
                     onRemove={(i) => setAttachedFiles((prev) => prev.filter((_, idx) => idx !== i))}
                     onClear={() => setAttachedFiles([])}
                   />
-                  <p className="mt-1.5 px-1 text-[11px] text-neutral-500">Sending these replaces the current knowledge base.</p>
+                  <p className="mt-1.5 px-1 text-label text-neutral-500">Sending these replaces the current knowledge base.</p>
                 </div>
               )}
 
@@ -161,7 +161,7 @@ export default function ChatInterface() {
                   e.preventDefault()
                   send()
                 }}
-                className="flex w-full items-center gap-2 rounded-3xl bg-white py-2 pl-4 pr-2 shadow-[0_16px_40px_-12px_rgba(20,26,80,0.5)]"
+                className="flex w-full items-center gap-2 rounded-3xl bg-white py-2 pl-4 pr-2 2xl:py-2.5 2xl:pl-5 shadow-[0_16px_40px_-12px_rgba(20,26,80,0.5)]"
               >
                 <input type="file" ref={fileInputRef} onChange={handleFileChange} multiple accept=".txt,.pdf,.docx" className="hidden" />
                 <button
@@ -177,7 +177,7 @@ export default function ChatInterface() {
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder={busy ? "Working on the last question…" : "Ask another question"}
-                  className="min-w-0 flex-1 bg-transparent text-[14px] text-black placeholder:text-neutral-400 focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-body text-black placeholder:text-neutral-400 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -209,7 +209,7 @@ function TurnAnswer({ turn, modelLoaded }: { turn: Turn; modelLoaded: boolean })
 
   return (
     <>
-      {turn.note && <p className="px-1 text-[12px] text-white/75">{turn.note}</p>}
+      {turn.note && <p className="px-1 text-small text-white/75">{turn.note}</p>}
 
       {turn.status === "indexing" && <PendingCard label="Knowledge base" detail="Reading, chunking and embedding the files…" />}
 
@@ -236,7 +236,7 @@ function TurnAnswer({ turn, modelLoaded }: { turn: Turn; modelLoaded: boolean })
       )}
 
       {turn.status === "error" && (
-        <div className="rounded-2xl bg-white p-4 text-[13px] leading-relaxed text-red-700">
+        <div className="rounded-2xl bg-white p-4 text-meta leading-relaxed text-red-700">
           <span className="font-semibold">That did not work.</span> {turn.error}
         </div>
       )}

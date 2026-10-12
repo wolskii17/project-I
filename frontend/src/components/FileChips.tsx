@@ -18,13 +18,13 @@ export default function FileChips({
   const shown = names.slice(0, max)
   const hidden = names.length - shown.length
   const pill =
-    "flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700"
+    "flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-2.5 py-0.5 text-label font-medium text-neutral-700"
   return (
     <div className="flex flex-wrap gap-1.5">
       {shown.map((name, idx) => (
         <div key={`${name}-${idx}`} className={pill}>
           <FileIcon size={12} className="shrink-0 text-neutral-500" />
-          <span className="max-w-[140px] truncate">{name}</span>
+          <span className="max-w-[11em] truncate">{name}</span>
           {onRemove && (
             <button
               type="button"

@@ -24,6 +24,15 @@ body {
   --color-ai-soft: #e9ecff;
   /* Nav / history rail */
   --color-charcoal: #1b1d22;
+
+  /* Text sizes. Each one grows with the window width between a laptop size and a
+     projector size: clamp(smallest, share of window width, largest). At 1366px wide the
+     smallest applies; at 1920px wide body text is about 18px. To make everything bigger
+     or smaller, change these four lines only. */
+  --text-body: clamp(15px, 0.94vw, 18.5px);   /* questions, answers, the input box */
+  --text-meta: clamp(13.5px, 0.85vw, 16.5px); /* confidence line, chat titles */
+  --text-small: clamp(12.5px, 0.78vw, 15px);  /* evidence text, buttons, details */
+  --text-label: clamp(11px, 0.69vw, 13.5px);  /* small capital labels, file chips */
 }
 
 /* Hide scrollbars until scrolling */

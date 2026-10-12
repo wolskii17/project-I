@@ -28,7 +28,7 @@ export default function RunOptions() {
             aria-checked={settings.mode === m.value}
             title={m.hint}
             onClick={() => setSettings({ mode: m.value })}
-            className={`rounded-full px-3.5 py-1 text-[12px] font-medium transition-colors ${
+            className={`rounded-full px-3.5 py-1 text-small font-medium transition-colors ${
               settings.mode === m.value ? "bg-white text-black shadow-sm" : "text-white/80 hover:text-white"
             }`}
           >
@@ -42,7 +42,7 @@ export default function RunOptions() {
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-medium text-white/90 transition-colors hover:bg-white/25"
+          className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-small font-medium text-white/90 transition-colors hover:bg-white/25"
         >
           <SlidersIcon />
           Retrieve {settings.topK}, keep {settings.keepK}
@@ -52,11 +52,11 @@ export default function RunOptions() {
           <>
             {/* Invisible layer: a click anywhere else closes the panel */}
             <button type="button" aria-label="Close options" className="fixed inset-0 z-10 cursor-default" onClick={() => setOpen(false)} />
-            <div className="absolute bottom-10 right-0 z-20 w-[290px] rounded-2xl bg-white p-4 text-[13px] text-black shadow-[0_16px_40px_-12px_rgba(20,26,80,0.5)]">
+            <div className="absolute bottom-full right-0 mb-2 z-20 w-[clamp(290px,19vw,360px)] rounded-2xl bg-white p-4 text-meta text-black shadow-[0_16px_40px_-12px_rgba(20,26,80,0.5)]">
               <label className="flex items-center justify-between gap-3">
                 <span>
                   <span className="font-medium">Chunks retrieved</span>
-                  <span className="block text-[11px] text-black/50">Top matches by similarity (top-k)</span>
+                  <span className="block text-label text-black/50">Top matches by similarity (top-k)</span>
                 </span>
                 <input
                   type="number"
@@ -74,7 +74,7 @@ export default function RunOptions() {
               <label className="mt-3 flex items-center justify-between gap-3">
                 <span>
                   <span className="font-medium">Chunks kept</span>
-                  <span className="block text-[11px] text-black/50">Sent to the model after pruning</span>
+                  <span className="block text-label text-black/50">Sent to the model after pruning</span>
                 </span>
                 <input
                   type="number"
@@ -95,7 +95,7 @@ export default function RunOptions() {
                 />
                 <span>
                   <span className="font-medium">Retry when not confident</span>
-                  <span className="block text-[11px] leading-snug text-black/50">
+                  <span className="block text-label leading-snug text-black/50">
                     Pruned runs only. Adds the next-ranked chunks and answers once more.
                   </span>
                 </span>
