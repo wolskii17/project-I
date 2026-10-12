@@ -45,8 +45,8 @@ WORDINGS = {"gen": "generator's prompt (primary)", "igp": "pruner's prompt wordi
 # The adopted score's settings; keep in step with generator.py (ENTROPY_WEIGHT and the defaults
 # of generate_with_confidence).
 ADOPTED_WEIGHT = 0.7
-ADOPTED_SCALE = 1.66
-ADOPTED_THRESHOLD = 0.67
+ADOPTED_SCALE = 3.3
+ADOPTED_THRESHOLD = 0.85
 
 PROBE_FEATURES = ["token entropy", "consistency", "answer-start decisiveness", "context information gain"]
 

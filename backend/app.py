@@ -402,13 +402,13 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("### Confidence Scoring")
-    entropy_scale = st.slider("Entropy normalization scale", min_value=0.1, max_value=4.0, value=1.66, step=0.01,
+    entropy_scale = st.slider("Entropy normalization scale", min_value=0.1, max_value=6.0, value=3.3, step=0.01,
                            help="Reference scale used INSIDE the confidence formula to normalize raw entropy into 0-1. "
-                                "This is a math parameter, not a standalone pass/fail threshold. Tuned to 1.66 "
+                                "This is a math parameter, not a standalone pass/fail threshold. Tuned to 3.3 "
                                 "on the news evaluation set.")
-    confidence_th = st.slider("Confidence threshold", min_value=0.0, max_value=1.0, value=0.67, step=0.01,
+    confidence_th = st.slider("Confidence threshold", min_value=0.0, max_value=1.0, value=0.85, step=0.01,
                                help="The only flagging decision: the answer is flagged Not Confident when the single "
-                                    "combined score falls below this. Set to 0.67 via ROC/Youden's J on the news calibration split.")
+                                    "combined score falls below this. Set to 0.85 via ROC/Youden's J on the news calibration split.")
 
     st.markdown("---")
     st.markdown("### Regeneration Loop")

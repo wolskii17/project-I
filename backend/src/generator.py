@@ -160,8 +160,8 @@ def generate_with_confidence(
     context_chunks: list[str],
     model,
     tokenizer,
-    entropy_scale: float = 1.66,
-    confidence_threshold: float = 0.67,
+    entropy_scale: float = 3.3,
+    confidence_threshold: float = 0.85,
     use_groundedness: bool = False,
     groundedness_scale: float = 0.1
 ) -> dict:
@@ -177,9 +177,11 @@ def generate_with_confidence(
     news evaluation the old version fell under IGP pruning and barely tracked correctness:
     it is measured after the 0.3 sampling temperature has pushed most tokens to zero entropy,
     and averaged over ~100 tokens of mostly boilerplate. The old value is still returned as
-    `answer_entropy` for comparison. The weight, `entropy_scale` (1.66) and
-    `confidence_threshold` (0.67) were tuned on that same evaluation set
+    `answer_entropy` for comparison. The weight, `entropy_scale` (3.3) and
+    `confidence_threshold` (0.85) were tuned on that same evaluation set
     (docs/CHANGELOG.md 2026-10-12); the paragraphs below about earlier defaults are history.
+    The scale only sets how the numbers read: 3.3 is twice the median entropy of incorrect
+    answers, which puts typical scores around 0.8, the range the previous score had.
 
     `use_groundedness` (default False, experimental -- src/groundedness.py):
     entropy and consistency both measure the model's confidence in its own

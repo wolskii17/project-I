@@ -43,23 +43,23 @@ Probe weights on standardised features (fit on all baseline runs, for reading on
 
 ## 3. The adopted score: weight x answer-start entropy part + (1 - weight) x consistency
 
-Pruner's prompt wording, entropy scale 1.66. The pipeline uses weight 0.7 and threshold 0.67. The weight was chosen by looking at this table, i.e. on the same questions it is reported on.
+Pruner's prompt wording, entropy scale 3.3. The pipeline uses weight 0.7 and threshold 0.85. The weight was chosen by looking at this table, i.e. on the same questions it is reported on.
 
 | Weight on entropy | Mean, baseline | Mean, pruned | Change (t), all 288 | Pruned higher on | AUC vs correctness (baseline / pruned) | Held-out flag rate (baseline / pruned) |
 |---|---|---|---|---|---|---|
 | 0.0 | 0.888 | 0.888 | -0.0005 (t = -0.1) | 54% | 0.586 / 0.631 | 22% / 21% |
-| 0.1 | 0.848 | 0.850 | +0.0014 (t = +0.2) | 54% | 0.610 / 0.644 | 41% / 34% |
-| 0.2 | 0.809 | 0.812 | +0.0033 (t = +0.5) | 57% | 0.617 / 0.644 | 67% / 59% |
-| 0.3 | 0.769 | 0.774 | +0.0052 (t = +0.9) | 57% | 0.618 / 0.631 | 74% / 66% |
-| 0.4 | 0.729 | 0.736 | +0.0071 (t = +1.2) | 59% | 0.615 / 0.621 | 71% / 62% |
-| 0.5 | 0.689 | 0.698 | +0.0090 (t = +1.5) | 58% | 0.611 / 0.614 | 63% / 58% |
-| 0.6 | 0.650 | 0.661 | +0.0109 (t = +1.8) | 58% | 0.610 / 0.607 | 57% / 53% |
-| 0.7 (adopted) | 0.610 | 0.623 | +0.0128 (t = +1.9) | 60% | 0.608 / 0.604 | 56% / 53% |
-| 0.8 | 0.570 | 0.585 | +0.0147 (t = +2.0) | 60% | 0.606 / 0.599 | 56% / 52% |
-| 0.9 | 0.530 | 0.547 | +0.0166 (t = +2.1) | 60% | 0.602 / 0.598 | 55% / 52% |
-| 1.0 | 0.491 | 0.509 | +0.0186 (t = +2.1) | 56% | 0.598 / 0.591 | 55% / 51% |
+| 0.1 | 0.873 | 0.874 | +0.0006 (t = +0.1) | 55% | 0.601 / 0.637 | 35% / 28% |
+| 0.2 | 0.858 | 0.859 | +0.0018 (t = +0.3) | 55% | 0.613 / 0.642 | 44% / 38% |
+| 0.3 | 0.842 | 0.845 | +0.0029 (t = +0.5) | 56% | 0.617 / 0.641 | 47% / 41% |
+| 0.4 | 0.827 | 0.831 | +0.0040 (t = +0.8) | 58% | 0.619 / 0.635 | 79% / 69% |
+| 0.5 | 0.811 | 0.817 | +0.0052 (t = +1.2) | 58% | 0.617 / 0.624 | 69% / 59% |
+| 0.6 | 0.796 | 0.802 | +0.0063 (t = +1.5) | 59% | 0.613 / 0.616 | 71% / 61% |
+| 0.7 (adopted) | 0.781 | 0.788 | +0.0074 (t = +1.8) | 58% | 0.611 / 0.608 | 67% / 59% |
+| 0.8 | 0.765 | 0.774 | +0.0085 (t = +2.0) | 59% | 0.607 / 0.601 | 56% / 53% |
+| 0.9 | 0.750 | 0.760 | +0.0097 (t = +2.2) | 60% | 0.603 / 0.595 | 56% / 52% |
+| 1.0 | 0.735 | 0.746 | +0.0108 (t = +2.2) | 60% | 0.600 / 0.592 | 55% / 51% |
 
-At the adopted weight and the pipeline's threshold of 0.67, on the 229 test-split questions: baseline: flagged 56%, wrong answers caught 42/64, correct answers flagged 86/165; pruned: flagged 53%, wrong answers caught 39/57, correct answers flagged 83/172.
+At the adopted weight and the pipeline's threshold of 0.85, on the 229 test-split questions: baseline: flagged 67%, wrong answers caught 51/64, correct answers flagged 102/165; pruned: flagged 59%, wrong answers caught 42/57, correct answers flagged 93/172.
 
 Calibrate-then-test check (formula and weight chosen on four fifths of the questions, rise measured on the other fifth, 40 random splits):
 

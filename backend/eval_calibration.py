@@ -114,7 +114,7 @@ def run_calibration():
         print(f"[{i+1}/{len(EVAL_SET)}] Q: {question[:50]}...")
         # We run with threshold 0.0 to ensure nothing is flagged initially, 
         # allowing us to just collect the raw confidence and entropy scores.
-        # We use a placeholder entropy_scale for collection. 1.66 since 2026-10-12, when the score's
+        # We use a placeholder entropy_scale for collection. 3.3 since 2026-10-12, when the score's
         # entropy became the answer-start entropy (typically 1-2, not 0.1-0.2). The committed
         # eval_calibration_results.* were produced with the previous score and a 0.3 placeholder.
         res = p.run(
@@ -122,7 +122,7 @@ def run_calibration():
             top_k=7, 
             keep_k=3, 
             use_pruning=True,
-            entropy_scale=1.66,
+            entropy_scale=3.3,
             confidence_threshold=0.0
         )
         

@@ -320,8 +320,8 @@ def run_condition(pipeline, question, use_pruning, top_k, keep_k):
         top_k=top_k,
         keep_k=keep_k,
         use_pruning=use_pruning,
-        entropy_scale=1.66,
-        confidence_threshold=0.67,
+        entropy_scale=3.3,
+        confidence_threshold=0.85,
     )
     elapsed = time.time() - t0
     used_chunks = result["pruned"]  # the chunks actually sent to the generator

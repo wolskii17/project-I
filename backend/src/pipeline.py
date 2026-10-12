@@ -62,8 +62,8 @@ class Pipeline:
         top_k: int = 10,
         keep_k: int = 3,
         use_pruning: bool = True,
-        entropy_scale: float = 1.66,
-        confidence_threshold: float = 0.67,
+        entropy_scale: float = 3.3,
+        confidence_threshold: float = 0.85,
         use_regen: bool = False,
         use_groundedness: bool = False,
         groundedness_scale: float = 0.1
