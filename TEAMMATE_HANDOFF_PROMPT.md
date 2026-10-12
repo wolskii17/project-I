@@ -4,6 +4,20 @@ You are being brought in as a tutor and pair-programmer on an ongoing final-year
 
 ---
 
+## 0. Status update, 12 October 2026 (read this before anything below)
+
+Everything below this section is the August 2026 snapshot, written before any pipeline code existed. Where it disagrees with this section or with `docs/` in the repo, this section and `docs/` are right. Start from `CLAUDE.md`, then `docs/ARCHITECTURE.md` §3 and §7.
+
+- **The pipeline exists and runs end to end** in `backend/` (CLI and Streamlit), on WSL2 Ubuntu with native fp16 generation on the RTX 3050 Ti.
+- **The main evaluation is done.** 288 questions over four news articles published after the model's training cutoff, each run without and with IGP pruning (`backend/eval_news_calibration.py`, results in `backend/eval_news_multi_results.md`). Pruning cut invented answers on unanswerable questions from 64 to 51 and total wrong answers from 84 to 72, with 70% less context and unchanged accuracy on answerable questions.
+- **The confidence signal was revised on 12 October.** The entropy is now measured at the start of the answer and weighted 0.7 against consistency at 0.3, with entropy scale 3.3 and threshold 0.85. The earlier values (0.16 and 0.82) belonged to the previous score. The new score rises slightly under pruning; it is still a weak detector of wrong answers, and its settings were tuned on the evaluation set itself.
+- **A generator bug was fixed** (a no-repeat setting that stopped the model copying names and numbers from its evidence). Results recorded on 11 October after that setting was added are unreliable.
+- **Groundedness is dropped** from the reported method. The regeneration retry exists as an optional feature and is off in all reported results.
+- **To reproduce the news evaluation you need the article texts**, which are not in git (`data/raw/` is ignored). Ask Varun for the four `.txt` files, or rebuild them from the URLs in `data/eval/*_qa.json`.
+- **Still open:** cross-checking the hand labels and question sets (drafted with Claude, unverified), Section 4.6 of the report, and merging the `news-eval-calibration` branch into `main`.
+
+---
+
 ## 1. Who we are and what we're working with
 - Final-year CSE (B.E./B.Tech) student team of **2 people**, working together on one shared project. (You're talking to one of the two teammates now.)
 - **Team's ML/AI background: near-zero.** Both of us are learning concepts from scratch — embeddings, RAG, retrieval, uncertainty quantification, etc. **Explain plainly, don't assume jargon is understood, unless I show otherwise in how I talk about it.**
