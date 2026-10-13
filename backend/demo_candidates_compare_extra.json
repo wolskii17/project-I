@@ -1,0 +1,17 @@
+{
+ "Demo-only questions that pruning turns Confident (2026-10-13)": [
+  "extra:X014",
+  "extra:X028",
+  "extra:X120",
+  "extra:X004",
+  "extra:X095",
+  "extra:X096",
+  "extra:X029",
+  "extra:X051",
+  "extra:X048"
+ ],
+ "Evaluation questions tried at the same time": [
+  "breakfast_scheme:A21",
+  "breakfast_scheme:A23"
+ ]
+}

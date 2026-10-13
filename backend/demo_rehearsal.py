@@ -112,6 +112,9 @@ def collect(rounds):
     p = Pipeline()   # default index: the one the CLI, Streamlit app and React page use
     if len(p.chunks) != 44:
         print(f"WARNING: the index holds {len(p.chunks)} chunks, not the 44 news paragraphs.")
+    from src.generator import get_generator
+    _, tokenizer = get_generator(p.generator_model_name)
+    count_tokens = lambda text: len(tokenizer(text, add_special_tokens=False)["input_ids"])
 
     total = rounds * len(questions) * len(CONDITIONS)
     count = 0
@@ -131,6 +134,8 @@ def collect(rounds):
                     "round": rnd,
                     "answer": res["answer"],
                     "sample2": res["sample2"],
+                    # Length of each answer; TOKEN_LIMIT or more means it was cut off.
+                    "tokens": [count_tokens(res["answer"]), count_tokens(res["sample2"])],
                     "entropy": res["entropy"],
                     "consistency": res["consistency"],
                     "score": res["combined_score"],
@@ -262,10 +267,13 @@ def report():
                 tally = f"{len(answers)} answers, to be read"
             scores = [r["score"] for r in mine]
             flagged = sum(r["flag"] == "Not Confident" for r in mine)
+            # Token counts are recorded only for runs made from 2026-10-13 on.
+            counted = [t for r in mine for t in r.get("tokens", [])]
+            finished = f" {sum(t < TOKEN_LIMIT for t in counted)} of {len(counted)} counted answers finish." if counted else ""
             lines += [
                 f"**{condition}** ({mine[0]['context_words']} words of context, entropy {mine[0]['entropy']:.2f}): "
                 f"{tally}. Score {min(scores):.3f} to {max(scores):.3f}, "
-                f"Not Confident on {flagged} of {len(mine)} runs.",
+                f"Not Confident on {flagged} of {len(mine)} runs.{finished}",
                 "",
                 "| Run | Sample | Verdict | Answer (start) |",
                 "|---|---|---|---|",

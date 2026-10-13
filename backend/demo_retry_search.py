@@ -1,5 +1,6 @@
 """
-Finds demo questions on which the retry can turn a Not confident answer into a Confident one.
+Finds demo questions on which the retry can turn a Not confident answer into a Confident one,
+and (with --compare) questions on which pruning can.
 DEMO ONLY: it reads backend/demo_extra_questions.json, which is not part of the evaluation.
 
 No answers are generated, so this is quick (about 1.5 s per question). For each question it
@@ -16,8 +17,14 @@ entropy alone one can work out how well the two sampled answers would have to ag
 A question is a candidate when the first answer needs 0.97 or more (it will almost always
 be Not confident) and some retry step needs 0.88 or less (it will usually be Confident).
 
-    python demo_retry_search.py           # GPU: writes demo_retry_search.jsonl, prints the candidates
-    python demo_retry_search.py --report  # no GPU: prints the candidates from the saved file
+The same reading is taken for the baseline context (all 10 retrieved chunks, in retrieval
+order). With --compare the candidates are instead the questions where the baseline needs
+0.95 or more and the pruned answer (3 chunks) needs 0.85 or less: Not confident without
+pruning, Confident with it.
+
+    python demo_retry_search.py                     # GPU: writes demo_retry_search.jsonl, prints the retry candidates
+    python demo_retry_search.py --report            # no GPU: prints the retry candidates from the saved file
+    python demo_retry_search.py --report --compare  # no GPU: prints the comparison candidates
 """
 
 import os
@@ -36,6 +43,8 @@ THRESHOLD = 0.85
 SIZES = [3, 6, 9, 10]          # chunks in the context: first answer, then each retry step
 FIRST_NEEDS_AT_LEAST = 0.97
 RETRY_NEEDS_AT_MOST = 0.88
+BASELINE_NEEDS_AT_LEAST = 0.95  # for --compare
+PRUNED_NEEDS_AT_MOST = 0.85
 
 
 def needed_consistency(entropy):
@@ -51,10 +60,8 @@ def collect():
 
     with open(QUESTIONS, encoding="utf-8") as f:
         questions = json.load(f)["questions"]
-    done = set()
-    if os.path.exists(OUT):
-        with open(OUT, encoding="utf-8") as f:
-            done = {json.loads(line)["id"] for line in f if line.strip()}
+    # Rows saved before the baseline reading was added lack "base" and are taken again.
+    done = {r["id"] for r in saved_rows() if "base" in r["entropies"]}
 
     p = Pipeline()
     model, tokenizer = get_generator(p.generator_model_name)
@@ -67,14 +74,38 @@ def collect():
         ranked = [r["chunk"] for r in records]
         entropies = {str(n): round(answer_start_entropy(q["question"], ranked[:n], model, tokenizer), 4)
                      for n in SIZES}
+        # The baseline's context: everything retrieved, in retrieval order.
+        entropies["base"] = round(answer_start_entropy(q["question"], retrieved, model, tokenizer), 4)
         with open(OUT, "a", encoding="utf-8") as f:
             f.write(json.dumps({**q, "entropies": entropies}) + "\n")
         print(q["id"], entropies, flush=True)
 
 
-def report():
+def saved_rows():
+    """The saved readings, latest line per question."""
+    if not os.path.exists(OUT):
+        return []
     with open(OUT, encoding="utf-8") as f:
-        rows = [json.loads(line) for line in f if line.strip()]
+        return list({r["id"]: r for r in (json.loads(line) for line in f if line.strip())}.values())
+
+
+def report_compare():
+    found = []
+    for r in saved_rows():
+        if "base" not in r["entropies"]:
+            continue
+        base, pruned = needed_consistency(r["entropies"]["base"]), needed_consistency(r["entropies"]["3"])
+        if base >= BASELINE_NEEDS_AT_LEAST and pruned <= PRUNED_NEEDS_AT_MOST:
+            found.append((pruned, r, base))
+    print(f"{len(found)} questions: baseline needs {BASELINE_NEEDS_AT_LEAST} or more, pruned needs {PRUNED_NEEDS_AT_MOST} or less.")
+    for pruned, r, base in sorted(found, key=lambda x: x[0]):
+        print(f"extra:{r['id']}  {r['question']}  => {r['gold']}\n"
+              f"    baseline: entropy {r['entropies']['base']:.2f}, needs {base:.2f}   "
+              f"pruned: entropy {r['entropies']['3']:.2f}, needs {pruned:.2f}")
+
+
+def report():
+    rows = saved_rows()
     found = []
     for r in rows:
         need = {n: needed_consistency(r["entropies"][str(n)]) for n in SIZES}
@@ -90,7 +121,9 @@ def report():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", action="store_true", help="only print candidates from the saved readings")
+    parser.add_argument("--compare", action="store_true",
+                        help="print the questions pruning turns Confident instead of the retry candidates")
     args = parser.parse_args()
     if not args.report:
         collect()
-    report()
+    report_compare() if args.compare else report()

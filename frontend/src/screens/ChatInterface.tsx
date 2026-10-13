@@ -8,7 +8,7 @@ import { ArrowUpIcon, FileIcon, PencilIcon, TrashIcon } from "../components/icon
 import { useStore, type Turn } from "../store"
 
 export default function ChatInterface() {
-  const { chats, activeId, submit, rerun, retryMore, deleteTurn, busy, status, settings } = useStore()
+  const { chats, activeId, submit, rerun, retryMore, deleteTurn, busy, status } = useStore()
   const [draft, setDraft] = useState("")
   const [attachedFiles, setAttachedFiles] = useState<File[]>([])
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -29,9 +29,9 @@ export default function ChatInterface() {
 
   const online = status !== null && status !== "offline"
   const modelLoaded = online && status.model_loaded
-  // Two answers side by side need more room than one.
-  const wide = settings.mode === "compare" || activeChat.turns.some((t) => t.mode === "compare")
-  const column = wide ? "max-w-[1680px]" : "max-w-[980px]"
+  // The conversation uses the same wide column in every mode, so a single answer fills the
+  // screen the way a comparison does (it used to narrow to 980px outside Compare).
+  const column = "max-w-[1680px]"
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files ?? [])
@@ -66,7 +66,7 @@ export default function ChatInterface() {
 
       {/* Conversation column */}
       <main className="relative flex min-w-0 flex-1 justify-center">
-        <div className={`flex w-full flex-col px-6 2xl:px-10 transition-[max-width] duration-300 ${column}`}>
+        <div className={`flex w-full flex-col px-6 2xl:px-10 ${column}`}>
           <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-4 pt-8">
             {activeChat.turns.length === 0 && (
               <div className="flex flex-1 items-center justify-center text-body text-white/60">Ask something to get started.</div>

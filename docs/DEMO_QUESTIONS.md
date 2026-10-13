@@ -43,6 +43,19 @@ Backups, same pattern:
 | C15 | To which classes was the free breakfast programme extended? | 0.71 to 0.79, cannot be Confident | 0.83 to 0.88, Confident on 4 of 5 | 7 of 10 | Rehearsed |
 | C16 | With which two cities did Vijay want high-speed corridors connecting Chennai? | 0.54 to 0.58 | 0.69 to 0.71, both Not confident | 6 of 6 (baseline cut off in 5 of 6) | Rehearsed |
 
+More backups that go from Not confident to Confident, found on 2026-10-13. C17 to C21 are **demo only**: written about the same four articles, not part of the 288 evaluated questions, so do not quote evaluation figures for them. Three runs each (six for C20 and C21), two answers per run.
+
+| # | Question | Baseline | IGP pruned | Pruned answer finishes | Set | Status |
+|---|---|---|---|---|---|---|
+| C17 | Which party's workers lined the route as Modi's convoy travelled towards Porur? | 0.71 to 0.76, Not confident on 3 of 3. Correct (BJP). | 0.94 to 0.95, Confident on 3 of 3. Correct, about 60 tokens. | 6 of 6 | Demo only | Rehearsed |
+| C18 | To which campus did the Prime Minister proceed by road from Porur? | 0.74 to 0.80, Not confident on 3 of 3. Opens with the wrong place ("Porur Bypass station", "Porur Campus") in 5 of 6. | 0.93 to 0.94, Confident on 3 of 3. Opens with "IIT Madras." in 6 of 6. | 6 of 6 | Demo only | Rehearsed |
+| C19 | With whom did Vijay sit for breakfast at the launch of the scheme? | 0.72 to 0.73, Not confident on 3 of 3. Correct; cut off in 2 of 6. | 0.87 to 0.89, Confident on 3 of 3. Correct ("school kids"). | 6 of 6 | Demo only | Rehearsed |
+| C20 | On which campus is the Jalakandeshwarar Temple where Modi offered prayers? | 0.79 to 0.86, Not confident on 5 of 6. Opens with "Porur" in 3 of 12. | 0.88 to 0.91, Confident on 6 of 6. "IIT Madras." in 12 of 12. | 12 of 12 | Demo only | Rehearsed |
+| C21 | Who stood beside Narendra Modi at the Metro station in western Chennai? | 0.78 to 0.83, Not confident on 6 of 6. Correct. | 0.85 to 0.93, Confident on 5 of 6 (once 0.849). Correct, often one sentence. | 12 of 12 | Demo only | Rehearsed |
+| C22 | What was the cost of the first phase of the Chief Minister's Breakfast Scheme? | 0.83 to 0.85, Not confident on 6 of 6. Correct. | 0.88 to 0.89, Confident on 6 of 6. Correct. | 7 of 12. The figure is printed as "Rs 33. 56 crore". | Evaluation | Rehearsed |
+
+On each of C17 to C22 the pruned score was higher than the baseline score in every round.
+
 ---
 
 ## 2. The retry turns a Not confident answer Confident
@@ -53,13 +66,13 @@ Mode: **IGP pruned** (not Compare). Ask the question, then press **"Retry with m
 
 | # | Question | First answer (3 chunks) | First press (6 chunks) | Further presses | Answers finish | Set | Status |
 |---|---|---|---|---|---|---|---|
-| T1 | Which government introduced variety meals in school lunches in 2013? | 0.79 to 0.80, Not confident on 3 of 3. Correct (J Jayalalithaa). | 0.87 to 0.88, Confident on 3 of 3. | Stay Confident; 9 chunks kept on 3 of 3, 10 chunks on 2 of 3. Safe to keep pressing. | 12 of 12 | Evaluation | Rehearsed |
-| T2 | Who received Modi at the Chennai airport? | 0.83 to 0.84, Not confident on 3 of 3. Correct (Vijay). | 0.87 to 0.89, Confident on 3 of 3. | 9 chunks 0.88 to 0.92, kept on 3 of 3; 10 chunks kept on 2 of 3. Safe to keep pressing. | 12 of 12 | Demo only | Rehearsed |
-| T3 | Who went with Modi to the Jalakandeshwarar Temple? | 0.83, Not confident on 3 of 3. Correct (Vijay and Arlekar). | 0.90 to 0.92, Confident on 3 of 3. One line in 2 of 3: "Vijay and Arlekar accompanied Modi to the temple." | Press once only. Later answers name only Vijay, and one was cut off. | 6 of 6 for the first answer and first press | Demo only | Rehearsed |
-| T4 | Who started meals for poor children in Chennai schools in 1922? | 0.83 to 0.85, Not confident on 3 of 3. Correct (P Theagaraya Chetty). | 0.88 to 0.89, Confident on 3 of 3. One sentence in 2 of 3. | Score lower, not kept. | 12 of 12 | Demo only | Rehearsed |
+| T1 | Which government introduced variety meals in school lunches in 2013? | 0.79 to 0.80, Not confident on 3 of 3. Correct (J Jayalalithaa). | 0.87 to 0.88, Confident on 3 of 3. | Stay Confident; 9 chunks kept on 3 of 3, 10 chunks on 2 of 3. Safe to keep pressing. | 12 of 12 | Evaluation | Approved 2026-10-13 |
+| T2 | Who received Modi at the Chennai airport? | 0.83 to 0.84, Not confident on 3 of 3. Correct (Vijay). | 0.87 to 0.89, Confident on 3 of 3. | 9 chunks 0.88 to 0.92, kept on 3 of 3; 10 chunks kept on 2 of 3. Safe to keep pressing. | 12 of 12 | Demo only | Approved 2026-10-13 |
+| T3 | Who went with Modi to the Jalakandeshwarar Temple? | 0.83, Not confident on 3 of 3. Correct (Vijay and Arlekar). | 0.90 to 0.92, Confident on 3 of 3. One line in 2 of 3: "Vijay and Arlekar accompanied Modi to the temple." | Press once only. Later answers name only Vijay, and one was cut off. | 6 of 6 for the first answer and first press | Demo only | Approved 2026-10-13 |
+| T4 | Who started meals for poor children in Chennai schools in 1922? | 0.83 to 0.85, Not confident on 3 of 3. Correct (P Theagaraya Chetty). | 0.88 to 0.89, Confident on 3 of 3. One sentence in 2 of 3. | Score lower, not kept. | 12 of 12 | Demo only | Approved 2026-10-13 |
 | T5 | Who accompanied Modi for the temple visit? | 0.81 to 0.83, Not confident on 5 of 5. Names Vijay; Arlekar only in some answers. | 0.90 to 0.93, Confident on 5 of 5. | 9 chunks kept on 2 of 5; 10 chunks 0.94 to 0.95, kept on 5 of 5. | 12 of 12 counted | Evaluation | Approved 2026-10-13: turned Confident for you |
 | T6 | Who introduced meals for underprivileged children in selected Chennai schools in 1922? | 0.83 to 0.85, Not confident on 5 of 6. Correct. Once it scored 0.851 and was Confident straight away, so there was nothing to retry. | 0.85 to 0.90, Confident on 4 of 5. | Mixed. On your run the 9-chunk answer was cut off. | 8 of 9 counted, plus your cut-off | Evaluation | Approved 2026-10-13: turned Confident for you. T4 is the same fact with shorter answers. |
-| T7 | What is Gross Fixed Capital Formation a proxy for? | 0.75 to 0.77, Not confident on 3 of 3. Correct (investments). | 0.84 to 0.85, kept, still Not confident on 3 of 3. | Second press 0.85 to 0.88, Confident on 3 of 3. Third press 0.91 to 0.93. Every press kept on 3 of 3. | 10 of 12 | Demo only | Rehearsed. The one to use if asked to press several times and end Confident. |
+| T7 | What is Gross Fixed Capital Formation a proxy for? | 0.75 to 0.77, Not confident on 3 of 3. Correct (investments). | 0.84 to 0.85, kept, still Not confident on 3 of 3. | Second press 0.85 to 0.88, Confident on 3 of 3. Third press 0.91 to 0.93. Every press kept on 3 of 3. | 10 of 12 | Demo only | Approved 2026-10-13. The one to use if asked to press several times and end Confident. |
 
 Spare: "Who joined Modi for the temple visit at IIT Madras?" (demo only; 0.82 to 0.83 Not confident, then 0.87 to 0.89 Confident on 3 of 3, answers finish; one of the three retry answers names only Vijay).
 
@@ -96,6 +109,8 @@ Mode: **Compare**. The strongest examples of pruning improving an answer. Not in
 | Which contractor built the 3.7-km double-decker section? / Which agency detained Rahul Gandhi? / What is the top speed of the trains on the new Metro stretch? | The baseline mostly declines too, so there is nothing to contrast. |
 | By which year is Chennai Metro Phase III expected to be completed? | The pruned run invented a year. |
 | Who was India's skipper in the third T20I? (for the retry) | Turns Confident on only 2 of 5 runs. |
+| Who led India in the third T20I against the West Indies? (demo only) | The pruned run is Confident and wrong: it answers "Abhishek and Arshdeep" in 6 of 6. The captain was Shreyas Iyer. |
+| On which anniversary of his government did Stalin announce the breakfast scheme? | Score rises and turns Confident, but both answers open with "To determine ... I will follow these steps". |
 | Which Justice Party leader introduced school meals in Chennai in 1922? / By what time were Modi and Vijay at Porur Bypass station? / Since when has credit growth picked up? (for the retry, demo only) | Answers cut off in most runs. |
 | Pressing "Retry with more evidence" on the questions of section 1 | The pruned answer is already Confident there, so every retry scores lower and is thrown away. That is correct behaviour, but it shows nothing. |
 | Ticking "Retry when not confident" for the whole demo | On A1 it replaced a direct correct answer with a vaguer one on 4 of 4 tries. |
@@ -116,8 +131,9 @@ Mode: **Compare**. The strongest examples of pruning improving an answer. Not in
 | What | Script | Answers |
 |---|---|---|
 | Sections 1 and 4 | `python demo_rehearsal.py --candidates demo_candidates_rise.json --out demo_rehearsal_rise` | `backend/demo_rehearsal_rise.md`, `backend/demo_rehearsal.md` |
+| C17 to C22 | `python demo_rehearsal.py --candidates demo_candidates_compare_extra.json --out demo_rehearsal_compare_extra` | `backend/demo_rehearsal_compare_extra.md` |
 | Sections 2 and 3 | `python demo_rehearsal.py --retry --candidates demo_candidates_retry.json --out demo_rehearsal_retry` | `backend/demo_rehearsal_retry.md` |
-| The demo-only questions | `backend/demo_extra_questions.json`, filtered by `python demo_retry_search.py` | `backend/demo_retry_search.jsonl` |
+| The demo-only questions | `backend/demo_extra_questions.json`, filtered by `python demo_retry_search.py` (add `--compare` for section 1) | `backend/demo_retry_search.jsonl` |
 
 Add `--rounds N` to run more rounds (the scripts resume and only make the missing runs) and `--report` to rebuild the answers file without the GPU. A comparison question costs about 25 seconds per round, a retry question about 45. Stop `python api.py` first: the card cannot hold two copies of the model.
 
@@ -128,4 +144,7 @@ Add `--rounds N` to run more rounds (the scripts resume and only make the missin
 | 2026-10-13 | C1 to C5 chosen (score rises, pruned answer as good or better, answer finishes). You tried the sequence and said the questions were good for showing the rise in confidence. |
 | 2026-10-13 | C14 demoted after your run: pruned answer 0.83, retry answer cut off. |
 | 2026-10-13 | Manual "Retry with more evidence" button added. You found every retry on the section 1 questions was thrown away; sections 2 and 3 added for that. |
-| 2026-10-13 | You tried the retry questions: T5 and T6 turned Confident, N1 and N2 improved without turning Confident, and one T6 answer was cut off. T1 to T4 and T7 found and rehearsed in response; not yet tried by you. |
+| 2026-10-13 | You tried the retry questions: T5 and T6 turned Confident, N1 and N2 improved without turning Confident, and one T6 answer was cut off. T1 to T4 and T7 found and rehearsed in response. |
+| 2026-10-13 | You tried T1 to T4 and T7 on the page: all five worked. On your T7 run the second press scored 0.85 and was Confident. |
+| 2026-10-13 | The page now uses the full width in IGP pruned and Baseline modes too, at your request. |
+| 2026-10-13 | C17 to C22 added at your request for more backups that turn Confident under pruning. Not yet tried by you. |
