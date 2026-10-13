@@ -25,7 +25,7 @@ This file's job: say where the project stands and what is left to do.
 
 ## What was done on 2026-10-13
 
-All of it was preparation for the panel demo. Nothing reported changed, and the project report was not touched.
+All of it was preparation for the panel demo and changed nothing that is reported. Later the same day the similarity top-3 control and the stage timings were run (84, 87 and 72 wrong answers for all 10 chunks, top 3 by similarity and top 3 by IGP), and the final report was written in the college's format; see "The report" below.
 
 - **The demo is planned on the React page**, with the 44 news paragraphs indexed.
 - **The demo questions are chosen, rehearsed and approved.** `docs/DEMO_QUESTIONS.md` is the single list: 22 comparison questions where the confidence score rises under pruning, 7 where pressing the retry turns a Not confident answer Confident, 4 where the retry improves the answer without crossing the threshold, 3 answer-quality examples the user chose not to lead with, and a list of what to avoid. The user tested every question on the page and approved them.
@@ -48,14 +48,15 @@ All of it was preparation for the panel demo. Nothing reported changed, and the 
 
 ## What is left to do
 
-### The report (`presentation/generate_report.py`, which builds `Project_Report_Chapters1-4.docx`)
-1. **Section 4.6, Individual Contribution, is still a bracketed placeholder.** Each student has to write it in their own words. It is graded individually.
-2. **The declaration date is still `[Date]`.**
-3. **Page numbers** in the contents list and the list of tables are estimates; fix them in Word after the last regeneration.
-4. **There is no concluding chapter.** The script builds Chapters 1 to 4 and the references, and Section 1.6 still calls Chapter 4 "new to this review". Check the college guidelines for what the final submission needs (conclusion and future work, appendices). The guidelines PDF is not in the repo.
-5. **The React frontend and the manual retry button are not mentioned in the report.** Section 4.1 describes the CLI and Streamlit app only. Decide whether to add a paragraph and a screenshot.
-6. **Reliability diagram and Expected Calibration Error** were planned (`docs/ARCHITECTURE.md` §3) and never produced; the report lists this as a limitation. They can be computed from the saved runs without the GPU if wanted.
-7. After any of these: regenerate the `.docx` (run `generate_report.py` from the WSL venv) and commit.
+### The report (built 2026-10-13 in the college format by `presentation/final_report/`)
+Two copies exist, one per student: `presentation/Final_Report_<name>_<regno>.docx` and `.pdf`, 63 pages. The old `generate_report.py` report is superseded. To rebuild: `python presentation/final_report/build_report.py` in the WSL venv, then `presentation\final_report\finish_in_word.ps1` from Windows PowerShell (Word fills in the contents pages and writes the PDFs). Text is in `chapters.py`; every number comes from `data.py`.
+1. **The user has not read it yet.** Both students have to be able to defend every sentence in the viva.
+2. **Guide's title.** Written as "Prof. Thomas Abraham J V". If it should be "Dr.", change the constant `GUIDE` in `build_report.py` and rebuild.
+3. **Kailash has to agree to Section 7.4.** The contribution split is the one Varun gave. The repository history shows the first pipeline, pruning included, arriving from Kailash's repository, so the two students should give the same account if asked.
+4. **Dates and signatures** on the declaration, certificate and acknowledgement are left blank for signing.
+5. **Acknowledgement:** the guide is described as an expert "in the field of Artificial Intelligence". Change it in `build_report.py` if another field fits better.
+6. **What the report says about the weak points,** so nobody is surprised: Section 6.6 says the confidence settings were set on the evaluation set and that the score is a modest detector of individual wrong answers (AUC 0.61); Section 5.4 says the unanswerable answers were read by one reader; Section 7.2 lists four points for improvement. These are short, and they should stay.
+7. After any change: rebuild both copies and commit.
 
 ### The paper
 8. **`report/IEEE_Access_Paper_Draft.tex` is out of date.** It still reports a six-question pilot and has unfilled placeholders where the final results go. It has not been checked against the news evaluation.
@@ -78,7 +79,7 @@ All of it was preparation for the panel demo. Nothing reported changed, and the 
 19. **The index in `indexes/`** holds the 44 news paragraphs. The Kinaxis demo corpus can be restored with `python setup_demo_corpus.py` in `backend/`.
 
 ## Natural next steps (offer, don't assume)
-1. Write Section 4.6 and sort out the report's missing parts (items 1 to 5).
+1. Go through the report with the user and settle items 1 to 5.
 2. Bring the IEEE draft up to date (item 8).
 3. Get Kailash set up (items 13 and 14).
 
