@@ -65,15 +65,15 @@
 
 288 questions over four news articles published after the model's training cutoff, indexed together as 44 paragraph chunks. Every question was run without pruning (baseline, all 10 retrieved chunks) and with IGP pruning (3 chunks). 178 questions are answerable from the articles; 110 are not, and the only correct behaviour for those is to decline.
 
-| | Baseline | IGP pruned |
-| :--- | :--- | :--- |
-| Answerable questions answered correctly (of 178) | 165 | 165 |
-| Unanswerable questions correctly declined (of 110) | 39 | 51 |
-| Unanswerable questions given an invented answer | 64 | 51 |
-| **Total wrong answers (of 288)** | **84** | **72** |
-| Words of context given to the generator | 671 | 198 |
+| | Baseline (all 10 chunks) | Top 3 by similarity | Top 3 by IGP |
+| :--- | :--- | :--- | :--- |
+| Answerable questions answered correctly (of 178) | 165 | 149 | 165 |
+| Unanswerable questions correctly declined (of 110) | 39 | 52 | 51 |
+| Unanswerable questions given an invented answer | 64 | 49 | 51 |
+| **Total wrong answers (of 288)** | **84** | **87** | **72** |
+| Words of context given to the generator | 671 | 204 | 198 |
 
-The drop in invented answers is statistically significant (exact McNemar test, p = 0.036). The confidence score rises only slightly under pruning (mean 0.781 to 0.788) and is a weak detector of wrong answers; its settings were tuned on this evaluation set. Answers to unanswerable questions were judged by hand by one reader and not cross-checked. Full tables and caveats: [`backend/eval_news_multi_results.md`](backend/eval_news_multi_results.md), [`backend/eval_onset_results.md`](backend/eval_onset_results.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) section 7.
+The middle column is a control: the same context size as pruning, chosen by similarity alone. A smaller context reduces invented answers whichever way it is chosen. Choosing it by similarity loses 16 correct answers, because the paragraph holding the answer is cut for 24 questions; choosing it by information gain loses none. The drop in invented answers from the baseline to IGP is statistically significant (exact McNemar test, p = 0.036), as is IGP's advantage over similarity on answerable questions (p = 0.002). The confidence score rises only slightly under pruning (mean 0.781 to 0.788) and is a weak detector of wrong answers; its settings were tuned on this evaluation set. Answers to unanswerable questions were judged by hand by one reader and not cross-checked. Full tables and caveats: [`backend/eval_news_multi_results.md`](backend/eval_news_multi_results.md), [`backend/eval_onset_results.md`](backend/eval_onset_results.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) section 7.
 
 ---
 

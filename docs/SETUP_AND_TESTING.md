@@ -215,6 +215,18 @@ python eval_news_calibration.py --analyze && python eval_onset_confidence.py --a
 
 The allowed labels and their meanings are at the top of `backend/label_review.py`. The 220 unanswerable-question rows come first; those were judged by hand and are the ones that most need a second reader.
 
+## 4b-1. The similarity control and the stage timings
+
+```bash
+python eval_news_sim3.py --check    # 1 min on the GPU: re-runs five saved baseline questions; all five must come back identical
+python eval_news_sim3.py            # ~50 min: the 288 questions from the top 3 chunks by similarity, no pruning
+python eval_news_sim3.py --analyze  # seconds, no GPU: three-way table -> eval_news_sim3_results.md
+
+python eval_stage_timing.py         # ~12 min: seconds per stage and peak GPU memory on 24 questions
+```
+
+`eval_news_sim3.py` uses the index and the saved runs of the four-article evaluation (§4b) and needs the article texts in `data/raw/`. Its hand labels for the unanswerable questions are in `data/eval/eval_news_sim3_manual_labels.json`; like the others, they describe one specific set of sampled answers and must be redone if the raw file is regenerated.
+
 ## 4b-2. Follow-up confidence measures
 
 ```bash

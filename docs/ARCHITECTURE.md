@@ -182,6 +182,23 @@ All five pipeline stages, calibration procedures, and secondary experiments exis
   - **Answer quality (the headline result).** Pruning cut wrong answers from 84 to 72: invented answers on unanswerable questions fell from 64 to 51 and clean refusals rose from 39 to 51 (20 fixed against 8 broken, exact McNemar p = 0.036), accuracy on answerable questions was unchanged (165 of 178 both ways), and the generator read 70% less context. The answer-bearing paragraph survived pruning for 95% of answerable questions.
   - **Original confidence score.** Close to chance at telling right from wrong (AUC 0.57), and it fell under pruning (0.770 to 0.756), so the flag rate rose (45% to 54%). Groundedness, first-few-token entropy and a trained probe did not rescue it (`backend/eval_onset_confidence.py`).
   - **Current confidence score (§3).** Rises slightly under pruning (0.781 to 0.788), flag rate 67% to 59% on the test split, AUC 0.61. Tuned on this set; confirmed in direction on the synthetic set (`backend/eval_synthetic_check.py`: 0.763 to 0.774, flag rate 74% to 62%).
+  - **Control: the top 3 chunks by similarity, no pruning (`backend/eval_news_sim3.py`, 2026-10-13).** Run to separate *which* chunks IGP keeps from *how many*. Same index, questions, order and sampling seed per question; five saved baseline answers were first reproduced exactly to confirm the runs are comparable.
+
+    | | All 10 chunks | Top 3 by similarity | Top 3 by IGP |
+    |---|---|---|---|
+    | Answerable correct (of 178) | 165 | 149 | 165 |
+    | Unanswerable correctly declined (of 110) | 39 | 52 | 51 |
+    | Unanswerable: invented an answer | 64 | 49 | 51 |
+    | **Total wrong answers (of 288)** | **84** | **87** | **72** |
+    | Answer paragraph in the context | 177 of 178 | 154 of 178 | 169 of 178 |
+    | Words of context | 671 | 204 | 198 |
+    | Confidence score (mean) | 0.781 | 0.769 | 0.788 |
+    | Flagged Not Confident | 66% | 66% | 58% |
+
+    - **Fewer invented answers comes from the smaller context, not from IGP in particular.** Three chunks chosen by similarity decline just as often as three chosen by IGP (52 and 51 of 110, against 39 with all ten).
+    - **What IGP adds is keeping the answers.** Cutting to the three most similar chunks drops the paragraph holding the answer for 24 questions and costs 16 correct answers (165 to 149, exact McNemar p = 0.002). IGP's three keep that paragraph for 169 and lose none (165). Against similarity's three, IGP fixes 20 answerable questions and breaks 4 (p = 0.002); over all 288 it fixes 35 and breaks 20 (p = 0.058).
+    - **So the 84 to 72 result has two parts:** a smaller context stops some inventions, and choosing the three by information gain instead of similarity avoids paying for that in lost answers. Similarity pruning to the same size is worse than not pruning at all (87 wrong against 84).
+    - The 110 control answers to unanswerable questions were labelled by the AI assistant, one reader, not blind to the condition (`data/eval/eval_news_sim3_manual_labels.json`). Tables: `backend/eval_news_sim3_results.md`.
   - **Reading.** Pruning's effect on answers is supported. The project's original hypothesis, that pruning lowers the flag rate of an internal confidence signal, is supported only weakly and only for the revised signal.
   - Full tables: `backend/eval_news_multi_results.md`, `backend/eval_onset_results.md`, `backend/eval_synthetic_check_results.md`, and `backend/eval_news_results.md` (the first article alone). Method and caveats: `docs/CHANGELOG.md` 2026-10-12.
 - **Generator bug fixed 2026-10-12.** `generate()`'s built-in `no_repeat_ngram_size` also counted the prompt, so the model could not copy names, dates or numbers from its evidence. Replaced by `AnswerOnlyNoRepeatNGram`. Several 2026-10-11 observations were artefacts of this (the collapse of the re-calibration to AUC 0.40, and the claim that fabrications score highest of any group).
