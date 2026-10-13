@@ -14,6 +14,10 @@ ROUNDS runs give 2 x ROUNDS independent answers per question and condition.
     python demo_rehearsal.py --rounds 5 # more repeats (resumes; only the missing runs are made)
     python demo_rehearsal.py --report   # no GPU: writes demo_rehearsal.md from the saved runs
 
+A second candidate list can be run under its own name, leaving the first untouched:
+
+    python demo_rehearsal.py --candidates demo_candidates_rise.json --out demo_rehearsal_rise
+
 What is fixed and what varies. Retrieval, the chunks IGP keeps and the entropy reading
 are forward passes with no sampling, so they are the same on every run. Only the answer
 text and the consistency reading (30% of the score) change between runs.
@@ -29,6 +33,7 @@ import argparse
 from eval_news_calibration import EVAL_DIR, TOP_K, KEEP_K, judge
 
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+# Set from --out in __main__; these are the defaults.
 RAW = os.path.join(BACKEND_DIR, "demo_rehearsal_raw.jsonl")
 REPORT = os.path.join(BACKEND_DIR, "demo_rehearsal.md")
 
@@ -183,7 +188,16 @@ if __name__ == "__main__":
                         help="pipeline runs per question and condition (two answers each)")
     parser.add_argument("--report", action="store_true",
                         help="only write demo_rehearsal.md from the runs already saved")
+    parser.add_argument("--candidates",
+                        help="JSON file {group label: [question ids]} to use instead of the list above")
+    parser.add_argument("--out", default="demo_rehearsal",
+                        help="base name of the raw and report files")
     args = parser.parse_args()
+    if args.candidates:
+        with open(args.candidates, encoding="utf-8") as f:
+            CANDIDATES = list(json.load(f).items())
+    RAW = os.path.join(BACKEND_DIR, f"{args.out}_raw.jsonl")
+    REPORT = os.path.join(BACKEND_DIR, f"{args.out}.md")
     if not args.report:
         collect(args.rounds)
     report()
