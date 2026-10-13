@@ -21,17 +21,25 @@ Native Windows Python crashes (`0xC0000005` access violation) on the exact impor
 From the **Ubuntu app** (WSL2 terminal), not PowerShell:
 
 ```bash
-cd "/mnt/c/Varun/Projects/Final Year Project/backend"
-python3 -m venv ~/fyp-venvs/rag-project
+# once: uv, a Python and package manager (no sudo needed). Close and reopen the Ubuntu app afterwards.
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# the environment, with Python 3.11, inside the Linux home folder
+uv venv --python 3.11 ~/fyp-venvs/rag-project
 source ~/fyp-venvs/rag-project/bin/activate
-pip install -r requirements.txt
+
+# the packages
+cd "/mnt/c/Varun/Projects/Final Year Project/backend"
+uv pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu121 --index-strategy unsafe-best-match
 ```
 
 Notes:
-- If you have `uv` installed, prefer it for speed: `uv pip install -r requirements.txt` (with the venv activated). `uv`-created venvs don't bundle `pip`, so if the venv was created with `uv venv`, install packages via `uv pip install --python ~/fyp-venvs/rag-project/bin/python <packages>` instead of activating + plain `pip`.
+- **The two extra options on the install line are required.** `requirements.txt` pins `torch==2.5.1+cu121`, the build for CUDA 12.1, which exists only on PyTorch's own package index and not on the default one. A plain `pip install -r requirements.txt`, which this section gave until 2026-10-13, stops with "no version of torch==2.5.1+cu121". `--extra-index-url` adds PyTorch's index; `--index-strategy unsafe-best-match` tells `uv` to look in both indexes for every package (by default it stops at the first index that has a package under that name, and PyTorch's index carries old copies of a few common ones). Checked on 2026-10-13 by a dry run in a fresh environment, which resolved all the packages; a complete fresh install was not repeated.
+- **Python 3.11, not the system Python.** Ubuntu 26.04 ships Python 3.14, for which these PyTorch builds do not exist. `uv venv --python 3.11` downloads 3.11 by itself.
+- `uv`-created environments do not contain `pip`. Install with `uv pip install ...` as above.
+- With plain `pip` instead of `uv` the equivalent is `pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu121` (not tried).
 - `backend/requirements.txt` is the actively-used dependency list (there is also a legacy `requirements.txt` at the repo root from the pre-code planning phase — ignore it, see `docs/ARCHITECTURE.md` §6).
-- PyTorch: the default `pip install torch` should pick up a CUDA-enabled build via the WSL CUDA passthrough. If it doesn't, or you need a specific CUDA version, install explicitly first: `pip install torch --index-url https://download.pytorch.org/whl/cu121`, then install the rest of `requirements.txt`.
-- Known-good pinned versions (from the original WSL install, all confirmed compatible together on Linux): `torch==2.5.1+cu121`, `numpy==2.4.6`, `pyarrow==24.0.0`, `transformers==5.14.1`, `datasets==5.0.1`, `sentence-transformers==5.6.1`, `bitsandbytes==0.50.0`, `faiss-cpu==1.15.0`, `streamlit==1.61.1`. If a fresh resolve gives you trouble, pin to these rather than re-resolving from scratch.
+- These pinned versions are known to work together on Linux: `torch==2.5.1+cu121`, `numpy==2.4.6`, `pyarrow==24.0.0`, `transformers==5.14.1`, `datasets==5.0.1`, `sentence-transformers==5.6.1`, `bitsandbytes==0.50.0`, `faiss-cpu==1.15.0`, `streamlit==1.61.1`. Install from the file; do not let a package manager pick fresh versions.
 
 **Verify the install:**
 
@@ -40,7 +48,41 @@ python -c "import torch, faiss, transformers, sklearn, pandas; print('CUDA avail
 nvidia-smi
 ```
 
-`CUDA available: True` and `nvidia-smi` showing the RTX 3050 Ti (4GB) confirms GPU passthrough is working.
+`CUDA available: True` and `nvidia-smi` showing the graphics card confirms GPU passthrough is working.
+
+## 2a. Setting up a second machine from the repository (for Kailash)
+
+Everything needed to go from nothing to the running demo on another laptop. Each step says where to type it.
+
+**What you need**
+- Windows 10 or 11 with an NVIDIA graphics card. The project has only been run on an RTX 3050 Ti with 4 GB of memory, where it uses about 3.8 GB. Without an NVIDIA card the code falls back to the CPU; that path exists in `backend/src/generator.py` but has not been tried with this pipeline, and would take minutes per answer.
+- About 10 GB of free disk space, and an internet connection for the first run (the language model is about 3 GB and is downloaded once).
+- **Two things that are not in the repository, from Varun:** `news_demo_files.zip` (the 44 paragraphs the demo runs on, 20 KB), and, only if you want to re-run the evaluation, the four article text files. `data/raw/` is deliberately left out of git because it holds the text of news articles.
+
+**Steps**
+1. **Get the code** (PowerShell, or Git Bash). New machine: `git clone https://github.com/Kailash-Murali/project-I.git`. Existing copy: `git checkout main` then `git pull`. Note the folder's path; below it is written `<project>`.
+2. **Install WSL2 with Ubuntu** (PowerShell, as administrator): `wsl --install -d Ubuntu`, then restart Windows and open the **Ubuntu** app once to create a username. Native Windows Python must not be used for this project (§1).
+3. **Check the graphics card is visible** (Ubuntu): `nvidia-smi`. It should list the card. If the command is missing, update the NVIDIA driver on Windows; nothing has to be installed inside Ubuntu.
+4. **Create the Python environment and install the packages** (Ubuntu): the commands of §2 above, with your own path in the `cd` line. A Windows folder `C:\Users\Name\project-I` is `/mnt/c/Users/Name/project-I` inside Ubuntu, and paths with spaces need quotes. Then run the two verify commands of §2.
+5. **Put the demo files in place** (Windows Explorer): unzip `news_demo_files.zip` so that the 44 files end up in `<project>\data\raw\news_demo_files\` (for example `chennai_metro_00.txt`). The four article files, if you have them, go directly in `<project>\data\raw\`.
+6. **Install Node.js 22** on Windows (from nodejs.org), then build the page (PowerShell, in `<project>\frontend`): `npm install`, then `npm run build`. This is needed again whenever `frontend/src/` changes after a pull.
+7. **Start the server** (Ubuntu):
+   ```bash
+   source ~/fyp-venvs/rag-project/bin/activate
+   cd "/mnt/c/<project>/backend"
+   python api.py
+   ```
+   The first start downloads the language model and the embedding model, so it can take several minutes. Later starts take about half a minute.
+8. **Open the page:** `http://localhost:8000` in a browser on Windows. Wait for "Model ready" at the bottom left.
+9. **Index the demo files.** A fresh copy has no index (`indexes/` is not in git), so the page says no documents are indexed. Click the page icon in the question box, select all 44 files in `data\raw\news_demo_files\` at once, and send. The bottom left should then say "44 chunks indexed". This is kept on disk and only needs doing once.
+10. **Check it works.** With the mode switch on **Compare**, ask: "What size of economy did Vijay set as a target for Tamil Nadu?" Both sides should answer $1.5 trillion by 2036. The right-hand card should say "3 of 10 chunks · 244 words" and be Confident with a score near 0.9; the left-hand card should say "10 of 10 chunks · 710 words" and usually be Not confident. The first question is slower than the rest.
+
+**After that**
+- The questions for the demo, and what each should show, are in `docs/DEMO_QUESTIONS.md`.
+- Starting it again on another day is steps 7 and 8 only.
+- To stop the server, press Ctrl+C in the Ubuntu window. Only one program can use the graphics card's memory at a time, so stop the server before running any evaluation or rehearsal script.
+- The command-line tool and the Streamlit app are described in §4. They share the index the page built.
+- If something fails, see §6. The usual causes are running from PowerShell instead of Ubuntu, and a second program holding the graphics card.
 
 ## 3. Every new session
 

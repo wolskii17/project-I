@@ -26,13 +26,13 @@ The pipeline processes user queries across five distinct stages:
 
 ### Module Breakdown (`src/`)
 
-- [`src/chunker.py`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/src/chunker.py): **Stage 1** — Sliding-window text chunking (default 300 words with 50-word overlap).
-- [`src/embedder.py`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/src/embedder.py): **Stage 2** — Dense vector embeddings via `all-MiniLM-L6-v2` and FAISS `IndexFlatIP` (cosine similarity on unit-normalized vectors).
-- [`src/retriever.py`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/src/retriever.py): **Stage 3** — Dense vector similarity search fetching candidate pool ($k_{\text{retrieve}}$).
-- [`src/pruner.py`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/src/pruner.py): **Stage 4 (Core Novelty)** — Information Gain Pruning (IGP). Computes next-token Shannon entropy delta against an uncontextualized prompt in a single forward pass per candidate, eliminating length bias and ranking evidence by generator decisiveness. Retains top $k_{\text{keep}}$ chunks.
-- [`src/generator.py`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/src/generator.py): **Stage 5** — Answer generation with `Qwen/Qwen2.5-1.5B-Instruct` (native FP16 on GPU / FP32 on CPU), next-token predictive entropy, and 2-sample consistency check.
-- [`src/pipeline.py`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/src/pipeline.py): Pipeline orchestrator coordinating retrieval, pruning, confidence scoring, and the adaptive regeneration loop.
-- [`src/loaders.py`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/src/loaders.py): Document ingestion loader supporting `.txt`, `.docx`, and `.pdf` files.
+- [`src/chunker.py`](src/chunker.py): **Stage 1** — Sliding-window text chunking (the pipeline uses 250 words with a 50-word overlap).
+- [`src/embedder.py`](src/embedder.py): **Stage 2** — Dense vector embeddings via `all-MiniLM-L6-v2` and FAISS `IndexFlatIP` (cosine similarity on unit-normalized vectors).
+- [`src/retriever.py`](src/retriever.py): **Stage 3** — Dense vector similarity search fetching candidate pool ($k_{\text{retrieve}}$).
+- [`src/pruner.py`](src/pruner.py): **Stage 4 (Core Novelty)** — Information Gain Pruning (IGP). Computes next-token Shannon entropy delta against an uncontextualized prompt in a single forward pass per candidate, eliminating length bias and ranking evidence by generator decisiveness. Retains top $k_{\text{keep}}$ chunks.
+- [`src/generator.py`](src/generator.py): **Stage 5** — Answer generation with `Qwen/Qwen2.5-1.5B-Instruct` (native FP16 on GPU / FP32 on CPU), next-token predictive entropy, and 2-sample consistency check.
+- [`src/pipeline.py`](src/pipeline.py): Pipeline orchestrator coordinating retrieval, pruning, confidence scoring, and the adaptive regeneration loop.
+- [`src/loaders.py`](src/loaders.py): Document ingestion loader supporting `.txt`, `.docx`, and `.pdf` files.
 
 ---
 
@@ -59,7 +59,8 @@ When enabled (`--regen` or the switch in either UI):
 3. **No re-scoring:** No new retrieval and no new pruning pass; the existing ranking is reused.
 4. **Retry & Selection:** Re-generates with expanded evidence. Retains regenerated answer if `score_retry > score_initial`.
 5. **Explainability:** The Streamlit UI displays the initial low-confidence answer alongside its score, followed directly by the regenerated response.
-6. **Hard Cap:** Exactly 1 retry per query (no recursive loops, predictable latency).
+6. **Hard Cap:** Exactly 1 automatic retry per query (no recursive loops, predictable latency).
+7. **Manual retry on the React page:** separately from the above, a "Retry with more evidence" button under a pruned answer repeats step 2 on request, three more chunks per press until none are left, keeping a new answer only if it scores higher (`Pipeline.answer_from_top_ranked`, `POST /api/retry`). No reported result uses it.
 
 ---
 
@@ -67,28 +68,24 @@ When enabled (`--regen` or the switch in either UI):
 
 ### Environment Setup
 
-#### Native Windows PowerShell
-```powershell
-cd "C:\Users\Kailash\Desktop\VIT\sem7\Project I\project\backend"
-.\venv\Scripts\activate
-```
+Run everything inside **WSL2 Ubuntu**. Native Windows Python crashes on the combination of packages this pipeline imports together (`../docs/ARCHITECTURE.md` section 4.1), so there is no PowerShell route.
 
-#### WSL2 Ubuntu (Recommended for GPU Passthrough)
+First-time setup, including the install command, is in [`../docs/SETUP_AND_TESTING.md`](../docs/SETUP_AND_TESTING.md) section 2; section 2a is a walkthrough for a new machine. Every session after that:
+
 ```bash
-cd ~/fyp-venvs/rag-project
-source bin/activate
-cd /mnt/c/Users/Kailash/Desktop/VIT/sem7/Project\ I/project/backend
+source ~/fyp-venvs/rag-project/bin/activate
+cd "/mnt/c/path/to/project-I/backend"
 ```
 
 > [!NOTE]
-> If running on GPU (NVIDIA CUDA), `generator.py` automatically utilizes `torch.float16` (`device_map="cuda"`), reducing inference latency to ~1.5–2.5 seconds per query. On CPU, it gracefully falls back to FP32.
+> On an NVIDIA GPU, `generator.py` loads the model in `torch.float16` (`device_map="cuda"`). One question takes about 12 seconds on an RTX 3050 Ti (4 GB): the pruning pass plus two sampled answers of up to 150 tokens. On CPU it falls back to FP32, which has not been timed.
 
 ---
 
 ### Option A: Interactive Streamlit Web UI
 
 Launch the web application:
-```powershell
+```bash
 streamlit run app.py
 ```
 Open your browser at `http://localhost:8501`.
@@ -106,7 +103,7 @@ Open your browser at `http://localhost:8501`.
 
 Ask questions directly from your terminal:
 
-```powershell
+```bash
 # 1. Ask using calibrated treatment (IGP Pruning, k_retrieve=10, k_keep=3)
 python cli.py ask "What is the CTC offered by Kinaxis?"
 
@@ -125,17 +122,29 @@ python cli.py index --file "path/to/document.pdf"
 
 ---
 
+### Option C: HTTP API and React Page
+
+```bash
+python api.py                 # http://localhost:8000
+```
+
+Serves `GET /api/status`, `POST /api/ask`, `POST /api/retry` and `POST /api/index` over the same `Pipeline` object the CLI and Streamlit app use, and, if `../frontend/dist` has been built (`npm run build` in `frontend/`), the React page itself at the same address. The page compares baseline and pruned answers side by side. Details: `../docs/ARCHITECTURE.md` section 11.
+
+---
+
 ## 5. Evaluation & Sweep Notebooks
+
+The main evaluation is `eval_news_calibration.py` (288 questions over four news articles, baseline against pruned; results in `eval_news_multi_results.md`). It needs the article texts in `../data/raw/`, which are not in the repository. The scripts and notebooks below are the earlier calibration and parameter sweeps.
 
 The empirical calibration and hyperparameter sweeps are fully reproducible via dedicated scripts and Jupyter notebooks:
 
 | Script / Notebook | Description | Output Artifacts |
 | :--- | :--- | :--- |
-| [`eval_calibration.py`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/eval_calibration.py) | 50-query ROC curve calibration script for entropy scale and confidence threshold. | `eval_calibration_results.json` |
-| [`IGP_RAG_Calibration.ipynb`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/IGP_RAG_Calibration.ipynb) | Interactive notebook for ROC curve plotting and Youden's J calibration. | Calibration curves, confusion matrix |
-| [`eval_k_sweep.py`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/eval_k_sweep.py) | Two-phase parameter sweep for $k_{\text{retrieve}} \in [1..36]$ and $k_{\text{keep}} \in [1..5]$. | `k_sweep_results_1.json` |
-| [`IGP_RAG_KSweep_1.ipynb`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/IGP_RAG_KSweep_1.ipynb) | Complete sweep notebook with Recall@k and confidence separation plots. | `k_sweep_results_1.json` |
-| [`IGP_RAG_KSweep_2.ipynb`](file:///c:/Users/Kailash/Desktop/VIT/sem7/Project%20I/project/backend/IGP_RAG_KSweep_2.ipynb) | Extended sweep notebook generating publication-ready figures. | `k_sweep_results_2.pdf` |
+| [`eval_calibration.py`](eval_calibration.py) | 50-query ROC curve calibration script for entropy scale and confidence threshold. | `eval_calibration_results.json` |
+| [`IGP_RAG_Calibration.ipynb`](IGP_RAG_Calibration.ipynb) | Interactive notebook for ROC curve plotting and Youden's J calibration. | Calibration curves, confusion matrix |
+| [`eval_k_sweep.py`](eval_k_sweep.py) | Two-phase parameter sweep for $k_{\text{retrieve}} \in [1..36]$ and $k_{\text{keep}} \in [1..5]$. | `k_sweep_results_1.json` |
+| [`IGP_RAG_KSweep_1.ipynb`](IGP_RAG_KSweep_1.ipynb) | Complete sweep notebook with Recall@k and confidence separation plots. | `k_sweep_results_1.json` |
+| [`IGP_RAG_KSweep_2.ipynb`](IGP_RAG_KSweep_2.ipynb) | Extended sweep notebook generating publication-ready figures. | `k_sweep_results_2.pdf` |
 
 ### Running on Google Colab or Kaggle
 1. Upload `IGP_RAG_KSweep_2.ipynb` to Google Colab.
