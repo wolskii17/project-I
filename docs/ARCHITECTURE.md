@@ -121,6 +121,7 @@ docs/
   LITERATURE_REVIEW.md          full 17-paper literature review
   CHANGELOG.md                  dated log of decisions and major changes, newest first
   SETUP_AND_TESTING.md          environment setup, run commands, testing status
+  DEMO_QUESTIONS.md             the questions for the panel demo, with a status for each
 backend/                      the real, working pipeline implementation
   README.md                     quickstart guide
   requirements.txt              actively-used dependency list — add new packages here
@@ -143,7 +144,8 @@ backend/                      the real, working pipeline implementation
   eval_k_sweep.py               k_retrieve / k_keep sweep (second teammate)
   eval_quantitative.py          the first small Kinaxis-plus-distractors comparison (Review 3)
   eval_*_results.* / *_raw.*    saved outputs of the scripts above (see docs/CHANGELOG.md for which score each used)
-  demo_rehearsal.py             runs the demo's candidate questions repeatedly without a seed, and with --retry the retry steps; answers in demo_rehearsal*.md (docs/SETUP_AND_TESTING.md §4c)
+  demo_rehearsal.py             runs the demo's candidate questions repeatedly without a seed, and with --retry the retry steps; answers in demo_rehearsal*.md (docs/DEMO_QUESTIONS.md)
+  demo_retry_search.py          entropy readings for the demo-only questions in demo_extra_questions.json, to find ones the retry turns Confident
   demo_corpus.txt, demo_corpus_files/, setup_demo_corpus.py   the Review 3 live-demo corpus
 frontend/                     React + Vite + Tailwind chat UI, designed by the second teammate in Figma Make, wired to backend/api.py on 2026-10-12 (§11)
   src/api.ts                    the three calls to the API, and the types of what comes back

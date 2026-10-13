@@ -69,10 +69,22 @@ CANDIDATES = [
 ]
 
 
+# Generation stops at 150 new tokens. Counting an answer's tokens again after decoding can be
+# off by one or two, so anything from 148 up is treated as having hit the limit (cut off).
+TOKEN_LIMIT = 148
+
+
 def load_candidates():
-    """Returns the candidate questions in order, each with its group label."""
+    """Returns the candidate questions in order, each with its group label. Ids starting
+    with "extra:" are the demo-only questions of demo_extra_questions.json; the rest come
+    from the evaluation's question files."""
     by_id = {}
     for article in sorted({i.split(":")[0] for _, ids in CANDIDATES for i in ids}):
+        if article == "extra":
+            with open(os.path.join(BACKEND_DIR, "demo_extra_questions.json"), encoding="utf-8") as f:
+                for q in json.load(f)["questions"]:
+                    by_id[f"extra:{q['id']}"] = dict(q, id=f"extra:{q['id']}", type="answerable")
+            continue
         with open(os.path.join(EVAL_DIR, f"{article}_qa.json"), encoding="utf-8") as f:
             for q in json.load(f)["questions"]:
                 by_id[f"{article}:{q['id']}"] = dict(q, id=f"{article}:{q['id']}")
@@ -138,10 +150,13 @@ def collect_retries(rounds):
     first answer was flagged, then one manual step per further batch of chunks. As on the
     page, a new answer replaces the one shown only if it scores higher."""
     from src.pipeline import Pipeline
+    from src.generator import get_generator
 
     questions = load_candidates()
     done = {(r["id"], r["round"]) for r in load_runs()}
     p = Pipeline()
+    _, tokenizer = get_generator(p.generator_model_name)
+    count_tokens = lambda text: len(tokenizer(text, add_special_tokens=False)["input_ids"])
     if len(p.chunks) != 44:
         print(f"WARNING: the index holds {len(p.chunks)} chunks, not the 44 news paragraphs.")
 
@@ -167,6 +182,8 @@ def collect_retries(rounds):
                                  "score": more["combined_score"], "flag": more["flag"], "answer": more["answer"]})
                 if more["combined_score"] > attempts[shown]["score"]:
                     shown = len(attempts) - 1
+            for a in attempts:
+                a["tokens"] = count_tokens(a["answer"])
             record = {"id": q["id"], "round": rnd, "attempts": attempts, "shown": shown,
                       "seconds": round(time.time() - start, 2)}
             with open(RAW, "a", encoding="utf-8") as f:
@@ -194,11 +211,13 @@ def report_retries():
         lines += [f"### {q['id']}: {q['question']}", ""]
         lines += [f"Gold answer: {q['gold']}" if q["type"] == "answerable" else "Not answerable from the documents.", ""]
         for r in [r for r in runs if r["id"] == q["id"]]:
-            lines += [f"Run {r['round']}:", "", "| Attempt | Chunks | Score | Label | Answer (start) |", "|---|---|---|---|---|"]
+            lines += [f"Run {r['round']}:", "", "| Attempt | Chunks | Score | Label | Ends | Answer (start) |", "|---|---|---|---|---|---|"]
             for i, a in enumerate(r["attempts"]):
                 name = {"first": "First answer", "auto": "Automatic retry", "manual": "Retry"}[a["kind"]]
                 text = " ".join(a["answer"].split())[:330].replace("|", "/")
-                lines.append(f"| {name}{' (**shown**)' if i == r['shown'] else ''} | {a['chunks']} | {a['score']:.3f} | {a['flag']} | {text} |")
+                # Runs made before token counts were recorded have no "tokens" field.
+                ends = "" if "tokens" not in a else ("cut off" if a["tokens"] >= TOKEN_LIMIT else f"finished, {a['tokens']} tokens")
+                lines.append(f"| {name}{' (**shown**)' if i == r['shown'] else ''} | {a['chunks']} | {a['score']:.3f} | {a['flag']} | {ends} | {text} |")
             lines.append("")
     with open(REPORT, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
