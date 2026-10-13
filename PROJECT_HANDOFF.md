@@ -48,9 +48,9 @@ This file's job: say where the project stands and what is left to do.
 8. **`report/IEEE_Access_Paper_Draft.tex` is out of date.** It still reports a six-question pilot and has unfilled placeholders where the final results go. It has not been checked against the news evaluation.
 
 ### The demo and the viva
-9. **Decide which interface to show:** the React page or the Streamlit app. Both work.
-10. **Rehearse the exact questions.** Answers are sampled, so a live run can differ from the recorded one; in testing, one comparison went the opposite way to the evaluation. Question pairs are in `docs/SETUP_AND_TESTING.md` §4c. Keep `backend/eval_news_multi_results.md` open as the fallback.
-11. **If the retry is shown,** pick the example beforehand. It can replace a correct refusal with a confident wrong answer (seen on the "how many coaches" question).
+9. **Done 2026-10-13: the interface is the React page**, on the 44 news paragraphs.
+10. **Done 2026-10-13: the questions are chosen and rehearsed.** Four questions, a retry step and five spares are in `docs/SETUP_AND_TESTING.md` §4c, each checked over repeated unseeded runs (`backend/demo_rehearsal.py`). Still to do by the students: run through the sequence on the page themselves, out loud, on the machine and screen the demo will use, and rehearse it again there (`python demo_rehearsal.py --rounds 4`).
+11. **Done 2026-10-13: the retry example is question 4** of that sequence, where it recovered the right answer on 4 of 4 tries. Keep it off for the other questions.
 12. **Be ready to explain the code.** For the frontend path: `backend/api.py`, then `frontend/src/store.tsx`. For the method: `backend/src/pruner.py` and `backend/src/generator.py`, with `docs/ARCHITECTURE.md` §2, §3 and §7.
 
 ### The second teammate

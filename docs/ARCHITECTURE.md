@@ -142,6 +142,7 @@ backend/                      the real, working pipeline implementation
   eval_k_sweep.py               k_retrieve / k_keep sweep (second teammate)
   eval_quantitative.py          the first small Kinaxis-plus-distractors comparison (Review 3)
   eval_*_results.* / *_raw.*    saved outputs of the scripts above (see docs/CHANGELOG.md for which score each used)
+  demo_rehearsal.py             runs the demo's candidate questions repeatedly without a seed; answers in demo_rehearsal.md (docs/SETUP_AND_TESTING.md §4c)
   demo_corpus.txt, demo_corpus_files/, setup_demo_corpus.py   the Review 3 live-demo corpus
 frontend/                     React + Vite + Tailwind chat UI, designed by the second teammate in Figma Make, wired to backend/api.py on 2026-10-12 (§11)
   src/api.ts                    the three calls to the API, and the types of what comes back

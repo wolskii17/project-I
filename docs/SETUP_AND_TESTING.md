@@ -193,21 +193,48 @@ Runs the pipeline's default confidence settings on the corpus and questions of `
 
 ## 4c. Demonstrating pruning live on the news articles
 
-1. `streamlit run app.py`
-2. In the sidebar, expand "Add custom documents", multi-select all 44 files in `data/raw/news_demo_files/` and click "Index uploaded files" (one file per paragraph, so each lands as one clean chunk). For a smaller demo, select only the 14 `chennai_metro_*` files.
-3. Set `top_k` to 10 and `keep_k` to 3.
-4. Ask the same question with IGP pruning off, then on.
+The demo is shown on the React page, on the same 44 paragraphs the 288-question evaluation used, so the recorded results stand behind whatever the live run shows.
 
-Questions where the recorded four-article run (`backend/eval_news_multi_results.json`) showed baseline inventing an answer and pruned declining:
-- Which company manufactured the trains running on the Poonamallee-Vadapalani stretch?
-- Which agency detained Rahul Gandhi?
-- What is the estimated cost of the Godavari-Cauvery river-linking project?
-- By which year is Chennai Metro Phase III expected to be completed?
-- Which contractor built the 3.7-km double-decker section?
+### Before the panel arrives
+1. In the Ubuntu app: `source ~/fyp-venvs/rag-project/bin/activate`, `cd "/mnt/c/Varun/Projects/Final Year Project/backend"`, `python api.py`. Open `http://localhost:8000` (the built page; if `frontend/dist` is missing, run `npm run build` in `frontend/` first).
+2. Wait for "Model ready". The knowledge base line should say 44 chunks. If it does not, attach all 44 files in `data/raw/news_demo_files/` with the page icon (one file per paragraph, so each lands as one chunk).
+3. Mode switch on **Compare**. Options: `top_k` 10, `keep_k` 3, **"Retry when not confident" off** (see the note on question 2).
+4. Ask one throwaway question, so the first real one is not slowed by warm-up. A comparison then takes about 25 seconds (two runs of about 12 s).
+5. Keep `backend/eval_news_multi_results.md` open in another tab as the fallback, and the laptop on mains power.
 
-A question that works in both conditions: "What is the cost of the Poonamallee-Vadapalani Metro section?" A deliberate limitation to show: "How many coaches does each train on the Poonamallee-Vadapalani stretch have?" got "11 coaches" (taken from "11 stations") in both conditions.
+### The questions, in order
+Rehearsed on 2026-10-13 with `backend/demo_rehearsal.py`: each candidate was run three times without a seed in both conditions, which gives six answers per condition, and those were read by hand together with the two answers saved from the evaluation. "8 of 8" below means all eight. Every answer is in `backend/demo_rehearsal.md`.
 
-Answers are sampled, so a live run can differ from the recorded one. Rehearse the exact questions beforehand and keep `backend/eval_news_multi_results.md` open as the fallback.
+| # | Question | Baseline (10 chunks) | IGP pruned (3 chunks) | What it shows |
+|---|---|---|---|---|
+| 1 | What size of economy did Vijay set as a target for Tamil Nadu? | Correct 8 of 8 ($1.5 trillion by 2036). Not confident on 3 of 3 runs (0.82 to 0.85). 710 words. | Correct 8 of 8, in one sentence. Confident on 3 of 3 runs (0.90 to 0.93). 244 words. | Same answer from a third of the context, and the score crosses the threshold. |
+| 2 | According to the article, what did Vijay do that his predecessors as Chief Minister never did? | Wrong 8 of 8: "broke bread with school kids", taken from the breakfast-scheme article. | Correct 8 of 8: accompanied the Prime Minister to a temple. | A paragraph from a different document misleads the baseline. Pruning removes it. |
+| 3 | Which minister accompanied Vijay at the Thiruvanmiyur launch of the breakfast scheme? | Invents a name 8 of 8, usually "Arvind Kejriwal", who appears in none of the documents. | Declines 8 of 8 ("None ... does not mention any minister"). | The fact is not in the documents. The baseline invents one, the pruned run declines. |
+| 4 | How did Vijay respond publicly to Rahul Gandhi's detention? | Correct 8 of 8 (he did not publicly condemn it). | Wrongly declines 8 of 8. | The cost of pruning, shown on purpose: the paragraph holding the answer was pruned. This happened for 9 of 178 answerable questions in the evaluation. |
+| 5 | Question 4 again, mode **IGP pruned**, with **"Retry when not confident"** ticked in the options | | First answer declines (score 0.51 to 0.54), the retry adds the next three chunks and answers correctly (0.55 to 0.57), accepted on 4 of 4 tries. | The optional retry recovering what pruning lost. The card shows "6 of 10 chunks" and marks the three added ones. Untick the retry afterwards. |
+
+Spares, if a question misbehaves or there is time:
+
+| Question | Baseline | IGP pruned | Note |
+|---|---|---|---|
+| Which classes were covered by the breakfast scheme before the expansion? | Correct 8 of 8, not confident on 2 of 3 runs. | Correct 8 of 8, confident on 3 of 3 (0.94 to 0.95). | Second example of the question 1 pattern. |
+| What did TVK cadres blow as Modi spoke at the IIT Madras event? | Answers with the placards 8 of 8; two of those mention the whistles in passing. | Correct 8 of 8 (the party's whistles). | Second example of question 2. |
+| How many TVK cadres attended the IIT Madras event? | Invents a number 8 of 8 (20, 100, 200 to 300), and is marked Confident on 2 of 3 runs. | Declines 8 of 8. | The model makes up an expansion of "TVK" in both conditions. |
+| What did Edappadi K Palaniswami say to Modi at the airport? | 7 of 8 say he received Modi with a shawl and bouquet. The article says Vijay did that; Palaniswami "was also present". | Declines 8 of 8. | The pruned answer says he is "not mentioned", because the airport paragraph was pruned. |
+| How many coaches does each train on the Poonamallee-Vadapalani stretch have? | "11 coaches" 8 of 8 (from "11 stations"), marked Confident on 3 of 3 runs. | Declines on 3 of 8, invents a number on 5. | A limitation of the confidence score: confident and wrong. |
+
+### Things to know before showing these
+- **These four were chosen because they behave the same way every time.** They illustrate the result; they are not the evidence for it. The evidence is the table over all 288 questions (84 wrong answers at baseline, 72 pruned). If the panel asks whether the questions were picked, the answer is yes, and that table is why.
+- **The score does not track correctness on question 2.** The wrong baseline answer scores 0.70 to 0.74 and the correct pruned answer 0.51 to 0.56. Both are below the threshold, so both show "Not confident". This is the weak-detector limitation the report already states.
+- **Keep the retry off except for step 5.** It is off in every reported result. On question 2 it was tried four times: each time the low score triggered it, the retry was accepted, and a direct correct answer was replaced by a vaguer one about the same temple visit. On question 4 it helps, because the paragraph with the answer is IGP's fifth choice and the retry adds choices four to six. Both are four tries, not an evaluation. The answer after the retry is still marked "Not confident", and it can add a clause the article does not support.
+- **What to open "Evidence" on.** Question 2: the answer paragraph was retrieved 2nd and IGP ranks it 1st; the breakfast-article paragraph that misleads the baseline was retrieved 10th and IGP ranks it 9th. Question 4: the answer paragraph was retrieved 1st, the most similar of all, and IGP ranks it 5th, so it is cut. That one shows plainly that IGP and similarity are different orderings, for better and for worse.
+- **On question 3, the three kept chunks are from the metro article, not the breakfast article.** IGP ranks a chunk by how much it sharpens the model's next-word prediction, not by topic, and for a question nothing can answer, no chunk helps much. Some of the pruned answers also go one step past declining and say that no minister accompanied him, which the documents do not say either.
+- **What changes between runs and what does not.** Retrieval, the three kept chunks and the entropy reading involve no sampling, so they are identical every time. Only the wording of the answer and the consistency reading (30% of the score) change.
+- **Questions that looked good in the recorded run and did not hold up live**, so are not in the list: the train manufacturer (baseline invented on 4 of 6, pruned declined on 5 of 6), the double-decker contractor, the agency that detained Rahul Gandhi and the trains' top speed (the baseline mostly declined too), Metro Phase III (the pruned run invented a year), and Tilak Varma's runs.
+
+To rehearse again, for example on the demo day's machine: `python demo_rehearsal.py --rounds 4` adds one more round to the saved three (about 9 minutes), and `--report` rewrites `demo_rehearsal.md`. Delete `demo_rehearsal_raw.jsonl` to start over.
+
+The Streamlit app can show the same questions one condition at a time (`streamlit run app.py`, index the same 44 files from the sidebar, `top_k` 10, `keep_k` 3, toggle IGP pruning).
 
 ## 5. Testing status — read this before assuming there's a test suite
 
