@@ -28,6 +28,15 @@ export type Regen = {
   retry_score: number
 }
 
+// One attempt at answering a pruned run: the first answer, the automatic retry, or one
+// press of "Retry with more evidence". The page builds this list; the server does not.
+export type Attempt = {
+  kind: "first" | "auto" | "manual"
+  chunks: number // chunks in the context for this attempt
+  score: number
+  shown: boolean // true for the attempt whose answer is on screen
+}
+
 export type AskResult = {
   question: string
   answer: string
@@ -42,6 +51,17 @@ export type AskResult = {
   context_words: number // words in the chunks the shown answer was written from
   regen: Regen | null
   seconds: number
+  attempts?: Attempt[] // present once the manual retry has been used on this answer
+}
+
+// What /api/retry sends back: an answer from more chunks, and whether it beat the shown one.
+export type RetryResult = AskResult & { retry: { chunks: number; accepted: boolean } }
+
+export type RetryOptions = {
+  top_k: number
+  keep_k: number
+  tried_chunks: number // chunks the latest attempt used
+  shown_score: number // score of the answer on screen, which the new one has to beat
 }
 
 export type Status = {
@@ -97,6 +117,15 @@ export function getStatus(): Promise<Status> {
 
 export function ask(question: string, options: AskOptions): Promise<AskResult> {
   return request<AskResult>("/api/ask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, ...options }),
+  })
+}
+
+// Answers the same question again from keep_k more chunks, in information-gain order.
+export function retryMore(question: string, options: RetryOptions): Promise<RetryResult> {
+  return request<RetryResult>("/api/retry", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question, ...options }),

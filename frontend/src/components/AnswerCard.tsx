@@ -1,8 +1,12 @@
 import { useState } from "react"
 import type { AskResult, Evidence } from "../api"
+import { attemptsOf } from "../store"
 import { ChevronIcon, CopyIcon } from "./icons"
 
 const LONG_ANSWER = 700 // characters shown before "Show more"; most answers are shorter than this
+
+// The manual retry, passed in for pruned answers only.
+export type RetryControl = { running: boolean; disabled: boolean; error?: string; onRetry: () => void }
 
 // Take three rows of the parent grid and reuse its row heights (CSS subgrid).
 const CARD_ROWS = "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0"
@@ -15,10 +19,12 @@ export default function AnswerCard({
   result,
   evidenceOpen,
   onToggleEvidence,
+  retry,
 }: {
   result: AskResult
   evidenceOpen: boolean
   onToggleEvidence: () => void
+  retry?: RetryControl
 }) {
   const [showAll, setShowAll] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -61,7 +67,8 @@ export default function AnswerCard({
 
       <div>
         <ConfidenceRow result={result} />
-        {result.regen && <RegenNote result={result} />}
+        {result.attempts ? <AttemptsNote result={result} /> : result.regen && <RegenNote result={result} />}
+        {retry && result.use_pruning && <RetryMore result={result} retry={retry} />}
       </div>
       <EvidenceList result={result} open={evidenceOpen} onToggle={onToggleEvidence} />
     </div>
@@ -112,6 +119,59 @@ function RegenNote({ result }: { result: AskResult }) {
       <span className="font-medium text-black/85">Retry {r.accepted ? "accepted" : "not accepted"}.</span> The first answer, from{" "}
       {result.kept_count} chunks, scored {r.initial_score.toFixed(2)}. The retry added the next {r.tried_count ?? "few"} chunks and scored{" "}
       {r.retry_score.toFixed(2)}. {r.accepted ? "The retry is shown above." : "The first answer is shown above."}
+    </div>
+  )
+}
+
+// Shown instead of the note above once "Retry with more evidence" has been used: every
+// attempt so far, with the one whose answer is on screen marked.
+function AttemptsNote({ result }: { result: AskResult }) {
+  const names = { first: "First answer", auto: "Automatic retry", manual: "Retry" }
+  return (
+    <div className="mx-4 mb-3 rounded-lg 2xl:mx-5 bg-neutral-100 px-3 py-2 text-small leading-snug text-black/70">
+      <div className="font-medium text-black/85">Attempts. A retry is kept only if it scores higher than the answer shown.</div>
+      <ul className="mt-1 tabular-nums">
+        {result.attempts!.map((a, i) => (
+          <li key={i} className={a.shown ? "font-medium text-black/85" : ""}>
+            {names[a.kind]} · {a.chunks} chunks · {a.score.toFixed(2)}
+            {a.shown && " · shown above"}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+// The button that answers again from the next chunks in information-gain order.
+function RetryMore({ result, retry }: { result: AskResult; retry: RetryControl }) {
+  const attempts = attemptsOf(result)
+  const tried = attempts[attempts.length - 1].chunks
+  const next = Math.min(tried + result.kept_count, result.retrieved_count)
+
+  return (
+    <div className="mx-4 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-small 2xl:mx-5">
+      {retry.running ? (
+        <span className="flex items-center gap-2 text-black/70">
+          <span className="size-2 animate-pulse rounded-full bg-accent" />
+          Answering again from {next} chunks…
+        </span>
+      ) : tried < result.retrieved_count ? (
+        <>
+          <button
+            onClick={retry.onRetry}
+            disabled={retry.disabled}
+            className="rounded-md px-2.5 py-1 font-medium text-accent ring-1 ring-inset ring-accent/40 hover:bg-accent/5 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Retry with more evidence
+          </button>
+          <span className="text-black/50">
+            Adds the next {next - tried} by information gain: {tried} to {next} of {result.retrieved_count} chunks
+          </span>
+        </>
+      ) : (
+        result.attempts && <span className="text-black/50">All {result.retrieved_count} retrieved chunks have been tried.</span>
+      )}
+      {retry.error && <span className="w-full text-red-700">{retry.error}</span>}
     </div>
   )
 }

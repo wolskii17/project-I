@@ -49,8 +49,8 @@ This file's job: say where the project stands and what is left to do.
 
 ### The demo and the viva
 9. **Done 2026-10-13: the interface is the React page**, on the 44 news paragraphs.
-10. **Done 2026-10-13: the questions are chosen and rehearsed.** Four questions on which the score rises and the pruned answer is as good or better, five spares, three answer-quality examples whose score does not rise, and a limitation with the retry are in `docs/SETUP_AND_TESTING.md` §4c, each checked over repeated unseeded runs (`backend/demo_rehearsal.py`). Still to do by the students: run through the sequence on the page themselves, out loud, on the machine and screen the demo will use, and rehearse it again there (`python demo_rehearsal.py --rounds 4`).
-11. **Done 2026-10-13: the retry example is the "Rahul Gandhi's detention" question** in that section, where it recovered the right answer on 4 of 4 tries. Keep it off for the other questions.
+10. **Done 2026-10-13: the questions are chosen and rehearsed.** Five questions on which the score rises, the pruned answer is as good or better and finishes without being cut off, six spares, three answer-quality examples whose score does not rise, and a limitation with the retry are in `docs/SETUP_AND_TESTING.md` §4c, each checked over repeated unseeded runs (`backend/demo_rehearsal.py`). Still to do by the students: run through the sequence on the page themselves, out loud, on the machine and screen the demo will use, and rehearse it again there (`python demo_rehearsal.py --rounds 4`).
+11. **Done 2026-10-13: the retry example is the "Rahul Gandhi's detention" question** in that section, where it recovered the right answer on 4 of 4 tries. Keep it off for the other questions. A manual "Retry with more evidence" button was added to the page the same day (branch `manual-retry`, not merged): restart `python api.py` to get it.
 12. **Be ready to explain the code.** For the frontend path: `backend/api.py`, then `frontend/src/store.tsx`. For the method: `backend/src/pruner.py` and `backend/src/generator.py`, with `docs/ARCHITECTURE.md` §2, §3 and §7.
 
 ### The second teammate

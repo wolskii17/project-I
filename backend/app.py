@@ -408,7 +408,7 @@ with st.sidebar:
                                 "on the news evaluation set.")
     confidence_th = st.slider("Confidence threshold", min_value=0.0, max_value=1.0, value=0.85, step=0.01,
                                help="The only flagging decision: the answer is flagged Not Confident when the single "
-                                    "combined score falls below this. Set to 0.85 via ROC/Youden's J on the news calibration split.")
+                                    "combined score, rounded to two decimals, falls below this. Set to 0.85 via ROC/Youden's J on the news calibration split.")
 
     st.markdown("---")
     st.markdown("### Regeneration Loop")

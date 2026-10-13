@@ -221,3 +221,67 @@ class Pipeline:
             "regen_original_score": gen_result["combined_score"],
             "regen_original_flag": gen_result["flag"],
         }
+
+    def answer_from_top_ranked(
+        self,
+        question: str,
+        n_context: int,
+        top_k: int = 10,
+        keep_k: int = 3,
+        entropy_scale: float = 3.3,
+        confidence_threshold: float = 0.85
+    ) -> dict:
+        """
+        Answers the question from the first `n_context` chunks of IGP's ranking, instead of
+        the first keep_k. Used only by the React page's manual "Retry with more evidence"
+        button (api.py, /api/retry); run() above, and so every reported result, does not
+        call it.
+
+        It is the same step the automatic retry in run() takes, made repeatable: the retry
+        there answers from 2 * keep_k chunks, this answers from however many the caller
+        asks for, up to everything retrieved. Retrieval and IGP scoring are repeated here
+        because the server keeps nothing between requests; neither involves sampling, so
+        the ranking is identical to the one the first answer was pruned with.
+
+        Whether to keep the new answer is the caller's decision. This only generates it.
+        """
+        if self.index is None or not self.chunks:
+            raise RuntimeError("No documents indexed yet.")
+
+        retrieved_chunks, _ = retrieve(question, self.index, self.chunks, top_k=top_k)
+        model, tokenizer = get_generator(self.generator_model_name)
+        kept_chunks, scored_records = prune_chunks(
+            chunks=retrieved_chunks,
+            question=question,
+            model=model,
+            tokenizer=tokenizer,
+            keep_top_k=keep_k,
+            max_eval_chunks=len(retrieved_chunks)
+        )
+        ranked = [r["chunk"] for r in scored_records]   # best information gain first
+        context = ranked[:max(len(kept_chunks), min(n_context, len(ranked)))]
+
+        gen_result = generate_with_confidence(
+            question=question,
+            context_chunks=context,
+            model=model,
+            tokenizer=tokenizer,
+            entropy_scale=entropy_scale,
+            confidence_threshold=confidence_threshold
+        )
+
+        score_map = {r["chunk"]: r["igp_score"] for r in scored_records}
+        return {
+            "question": question,
+            "retrieved": retrieved_chunks,
+            "scores": [score_map.get(c, 0.0) for c in retrieved_chunks],
+            "pruned": kept_chunks,                       # IGP's first keep_k, as in run()
+            "added": context[len(kept_chunks):],         # what this answer used beyond them
+            "answer": gen_result["answer"],
+            "sample2": gen_result["sample2"],
+            "entropy": gen_result["entropy"],
+            "consistency": gen_result["consistency"],
+            "combined_score": gen_result["combined_score"],
+            "flag": gen_result["flag"],
+            "is_low_confidence": gen_result["is_low_confidence"],
+        }

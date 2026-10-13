@@ -18,6 +18,8 @@ export type Turn = {
   error?: string
   baseline?: api.AskResult
   pruned?: api.AskResult
+  retrying?: boolean // a manual "Retry with more evidence" is running on the pruned answer
+  retryError?: string
 }
 
 export type Chat = { id: string; title: string; turns: Turn[] }
@@ -37,6 +39,7 @@ type Store = {
   busy: boolean
   submit: (question: string, files: File[], chatId: string | null) => string | null
   rerun: (chatId: string, turnId: string, question: string) => void
+  retryMore: (chatId: string, turnId: string) => void
   deleteTurn: (chatId: string, turnId: string) => void
   deleteChat: (id: string) => void
   renameChat: (id: string, title: string) => void
@@ -56,6 +59,17 @@ const titleFrom = (question: string, files: File[]) => {
   return text.length > 42 ? text.slice(0, 42).trimEnd() + "…" : text
 }
 
+// The attempts made so far on a pruned answer. Before the manual retry is used, the list is
+// read off the result: the first answer, plus the automatic retry if that ran.
+export function attemptsOf(r: api.AskResult): api.Attempt[] {
+  if (r.attempts?.length) return r.attempts
+  if (!r.regen) return [{ kind: "first", chunks: r.kept_count, score: r.confidence.score, shown: true }]
+  return [
+    { kind: "first", chunks: r.kept_count, score: r.regen.initial_score, shown: !r.regen.accepted },
+    { kind: "auto", chunks: r.kept_count + (r.regen.tried_count ?? r.kept_count), score: r.regen.retry_score, shown: r.regen.accepted },
+  ]
+}
+
 function loadChats(): Chat[] {
   try {
     const saved = JSON.parse(localStorage.getItem(CHATS_KEY) || "[]") as Chat[]
@@ -64,7 +78,7 @@ function loadChats(): Chat[] {
       ...chat,
       turns: chat.turns.map((turn) =>
         turn.status === "done" || turn.status === "error"
-          ? turn
+          ? { ...turn, retrying: false }
           : { ...turn, status: "error" as const, error: "Interrupted when the page was reloaded. Use Rewrite to ask again." },
       ),
     }))
@@ -202,6 +216,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     void runTurn(chatId, turn, [], settings)
   }
 
+  // "Retry with more evidence" on a pruned answer: answer again from the next chunks in
+  // information-gain order, and show the new answer only if it scores higher. Each press
+  // adds another batch, until every retrieved chunk has been tried.
+  const retryMore = async (chatId: string, turnId: string) => {
+    const turn = chats.find((c) => c.id === chatId)?.turns.find((t) => t.id === turnId)
+    const shown = turn?.pruned
+    if (busyRef.current || !turn || !shown) return
+    const attempts = attemptsOf(shown)
+    busyRef.current = true
+    setBusy(true)
+    patchTurn(chatId, turnId, { retrying: true, retryError: undefined })
+    try {
+      // top_k and keep_k are taken from the answer itself, not from the options panel, so
+      // the ranking is the one this answer was pruned with even if the options changed since.
+      const { retry, ...result } = await api.retryMore(turn.question, {
+        top_k: shown.retrieved_count,
+        keep_k: shown.kept_count,
+        tried_chunks: attempts[attempts.length - 1].chunks,
+        shown_score: shown.confidence.score,
+      })
+      const history: api.Attempt[] = [
+        ...attempts.map((a) => (retry.accepted ? { ...a, shown: false } : a)),
+        { kind: "manual", chunks: retry.chunks, score: result.confidence.score, shown: retry.accepted },
+      ]
+      patchTurn(chatId, turnId, {
+        pruned: { ...(retry.accepted ? result : shown), attempts: history },
+        retrying: false,
+      })
+    } catch (e) {
+      patchTurn(chatId, turnId, { retrying: false, retryError: e instanceof Error ? e.message : String(e) })
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+      void refreshStatus()
+    }
+  }
+
   const deleteTurn = (chatId: string, turnId: string) =>
     setChats((cs) => cs.map((c) => (c.id === chatId ? { ...c, turns: c.turns.filter((t) => t.id !== turnId) } : c)))
 
@@ -241,6 +292,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         busy,
         submit,
         rerun,
+        retryMore,
         deleteTurn,
         deleteChat,
         renameChat,

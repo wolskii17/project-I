@@ -282,7 +282,11 @@ def generate_with_confidence(
 
     # Single-threshold flag determination -- the only decision rule, matching
     # docs/ARCHITECTURE.md Section 3 exactly.
-    is_uncertain = combined_score < confidence_threshold
+    # The score is compared at two decimals, the precision it is shown at, so a score that
+    # reads 0.85 against a threshold of 0.85 is Confident. In effect the cut-off is 0.845.
+    # (CHANGED 2026-10-13: it was the unrounded score, so 0.8475 displayed as "0.85 / 0.85"
+    # and was still flagged.)
+    is_uncertain = round(combined_score, 2) < confidence_threshold
     # Plain binary label, not a magnitude claim -- a score just above the threshold is not
     # "high" confidence in any meaningful sense, it's just on the confident side of the line.
     flag = "Not Confident" if is_uncertain else "Confident"

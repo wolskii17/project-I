@@ -14,6 +14,9 @@ Endpoints
     GET  /api/status   is there an index, how many chunks, is the model loaded
     POST /api/ask      JSON {question, use_pruning, top_k, keep_k, use_regen} -> answer,
                        confidence and the evidence list with a kept/pruned mark per chunk
+    POST /api/retry    JSON {question, top_k, keep_k, tried_chunks, shown_score} -> the same
+                       question answered from keep_k more chunks of IGP's ranking, and whether
+                       that beat the score of the answer on screen (the page's manual button)
     POST /api/index    multipart upload of .txt / .pdf / .docx files; REPLACES the index
 
 Why Starlette and not FastAPI: Starlette and uvicorn are already installed (Streamlit
@@ -112,14 +115,31 @@ def run_question(question: str, use_pruning: bool, top_k: int, keep_k: int, use_
     model_state["loaded"] = True
     seconds = time.time() - started
 
+    # If a retry ran AND its answer was the one kept, the answer on screen was written from
+    # the kept chunks plus the ones the retry added. If the retry lost, the answer on screen
+    # is the first one, written from the kept chunks only, so nothing counts as added.
+    added = (result.get("regen_added") or []) if result.get("regen_fired") else []
+
+    regen = None
+    if result.get("regen_attempted"):
+        regen = {
+            "accepted": bool(result["regen_fired"]),
+            "tried_count": len(result.get("regen_added") or []),
+            "initial_answer": result["initial_answer"],
+            "initial_score": result["initial_score"],
+            "retry_answer": result["regenerated_answer"],
+            "retry_score": result["regenerated_score"],
+        }
+    return to_payload(question, result, use_pruning, added, regen, seconds)
+
+
+def to_payload(question: str, result: dict, use_pruning: bool, added_chunks: list, regen, seconds: float) -> dict:
+    """Turns a pipeline result into what the page shows for one answer."""
     # `retrieved` is every chunk retrieval returned, in similarity order. `pruned` is the
     # subset that went to the generator. `scores` lines up with `retrieved`: the IGP score
     # when pruning is on, the cosine similarity when it is off.
     kept = set(result["pruned"])
-    # If a retry ran AND its answer was the one kept, the answer on screen was written from
-    # the kept chunks plus the ones the retry added. If the retry lost, the answer on screen
-    # is the first one, written from the kept chunks only, so nothing counts as added.
-    added = set(result.get("regen_added") or []) if result.get("regen_fired") else set()
+    added = set(added_chunks)
     evidence = [
         {
             "rank": i + 1,
@@ -135,17 +155,6 @@ def run_question(question: str, use_pruning: bool, top_k: int, keep_k: int, use_
     # The same normalisation generate_with_confidence() applies, repeated here only so the
     # page can show the two parts of the score next to each other.
     entropy_part = max(0.0, min(1.0, 1.0 - result["entropy"] / (2.0 * ENTROPY_SCALE)))
-
-    regen = None
-    if result.get("regen_attempted"):
-        regen = {
-            "accepted": bool(result["regen_fired"]),
-            "tried_count": len(result.get("regen_added") or []),
-            "initial_answer": result["initial_answer"],
-            "initial_score": result["initial_score"],
-            "retry_answer": result["regenerated_answer"],
-            "retry_score": result["regenerated_score"],
-        }
 
     return {
         "question": question,
@@ -196,6 +205,66 @@ async def ask(request: Request) -> JSONResponse:
         # pipeline.run() blocks for several seconds, so it runs in a worker thread and the
         # server stays free to answer /api/status meanwhile.
         payload = await run_in_threadpool(run_question, question, use_pruning, top_k, keep_k, use_regen)
+    except Exception as e:
+        return error(f"The pipeline failed: {type(e).__name__}: {e}", 500)
+    return JSONResponse(payload)
+
+
+# --------------------------------------------------------------------------------------
+# POST /api/retry
+# --------------------------------------------------------------------------------------
+def run_retry(question: str, top_k: int, keep_k: int, tried_chunks: int, shown_score: float) -> dict:
+    """The page's "Retry with more evidence" button: answer again from keep_k more chunks
+    than the last attempt used, taken in IGP's order. The automatic retry in Pipeline.run()
+    does this once; here the person at the screen decides, and can repeat it until every
+    retrieved chunk is in the context."""
+    n_context = min(tried_chunks + keep_k, top_k)
+    started = time.time()
+    with gpu_lock:
+        result = pipeline.answer_from_top_ranked(
+            question=question,
+            n_context=n_context,
+            top_k=top_k,
+            keep_k=keep_k,
+            entropy_scale=ENTROPY_SCALE,
+            confidence_threshold=CONFIDENCE_THRESHOLD,
+        )
+    payload = to_payload(question, result, True, result["added"], None, time.time() - started)
+    # Same rule as the automatic retry: the new answer replaces the one on screen only if
+    # it scores higher.
+    payload["retry"] = {
+        "chunks": len(result["pruned"]) + len(result["added"]),
+        "accepted": result["combined_score"] > shown_score,
+    }
+    return payload
+
+
+async def retry(request: Request) -> JSONResponse:
+    try:
+        body = await request.json()
+    except Exception:
+        return error("The request body must be JSON.")
+
+    question = str(body.get("question", "")).strip()
+    if not question:
+        return error("The question is empty.")
+    if pipeline.index is None or not pipeline.chunks:
+        return error("No documents are indexed yet. Upload some first.", 409)
+
+    try:
+        top_k = max(1, min(int(body.get("top_k", DEFAULT_TOP_K)), len(pipeline.chunks)))
+        keep_k = max(1, min(int(body.get("keep_k", DEFAULT_KEEP_K)), top_k))
+        tried_chunks = int(body["tried_chunks"])
+        shown_score = float(body["shown_score"])
+    except (KeyError, TypeError, ValueError):
+        return error("top_k, keep_k and tried_chunks must be whole numbers, and shown_score a number.")
+    if tried_chunks < keep_k:
+        return error("tried_chunks cannot be smaller than keep_k.")
+    if tried_chunks >= top_k:
+        return error("Every retrieved chunk has already been tried.", 409)
+
+    try:
+        payload = await run_in_threadpool(run_retry, question, top_k, keep_k, tried_chunks, shown_score)
     except Exception as e:
         return error(f"The pipeline failed: {type(e).__name__}: {e}", 500)
     return JSONResponse(payload)
@@ -259,6 +328,7 @@ async def frontend_page(request: Request):
 routes = [
     Route("/api/status", status, methods=["GET"]),
     Route("/api/ask", ask, methods=["POST"]),
+    Route("/api/retry", retry, methods=["POST"]),
     Route("/api/index", index, methods=["POST"]),
 ]
 if os.path.isfile(os.path.join(FRONTEND_DIST, "index.html")):

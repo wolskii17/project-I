@@ -8,7 +8,7 @@ import { ArrowUpIcon, FileIcon, PencilIcon, TrashIcon } from "../components/icon
 import { useStore, type Turn } from "../store"
 
 export default function ChatInterface() {
-  const { chats, activeId, submit, rerun, deleteTurn, busy, status, settings } = useStore()
+  const { chats, activeId, submit, rerun, retryMore, deleteTurn, busy, status, settings } = useStore()
   const [draft, setDraft] = useState("")
   const [attachedFiles, setAttachedFiles] = useState<File[]>([])
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -135,7 +135,7 @@ export default function ChatInterface() {
                 </div>
 
                 {/* What came back */}
-                <TurnAnswer turn={turn} modelLoaded={modelLoaded} />
+                <TurnAnswer turn={turn} modelLoaded={modelLoaded} busy={busy} onRetry={() => retryMore(activeChat.id, turn.id)} />
               </div>
             ))}
           </div>
@@ -197,7 +197,7 @@ export default function ChatInterface() {
 }
 
 // The answer area of one turn: a note about indexing, one or two answer cards, or an error.
-function TurnAnswer({ turn, modelLoaded }: { turn: Turn; modelLoaded: boolean }) {
+function TurnAnswer({ turn, modelLoaded, busy, onRetry }: { turn: Turn; modelLoaded: boolean; busy: boolean; onRetry: () => void }) {
   // One switch for both cards, so the two evidence lists open side by side.
   const [evidenceOpen, setEvidenceOpen] = useState(false)
   const toggleEvidence = () => setEvidenceOpen((o) => !o)
@@ -223,7 +223,12 @@ function TurnAnswer({ turn, modelLoaded }: { turn: Turn; modelLoaded: boolean })
             ))}
           {wantsPruned &&
             (turn.pruned ? (
-              <AnswerCard result={turn.pruned} evidenceOpen={evidenceOpen} onToggleEvidence={toggleEvidence} />
+              <AnswerCard
+                result={turn.pruned}
+                evidenceOpen={evidenceOpen}
+                onToggleEvidence={toggleEvidence}
+                retry={{ running: !!turn.retrying, disabled: busy, error: turn.retryError, onRetry }}
+              />
             ) : (
               working && (
                 <PendingCard
