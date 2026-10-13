@@ -51,7 +51,7 @@ All of it was preparation for the panel demo and changed nothing that is reporte
 ### The report (built 2026-10-13 in the college format by `presentation/final_report/`)
 Two copies exist, one per student: `presentation/Final_Report_<name>_<regno>.docx` and `.pdf`, 63 pages. The old `generate_report.py` report is superseded. To rebuild: `python presentation/final_report/build_report.py` in the WSL venv, then `presentation\final_report\finish_in_word.ps1` from Windows PowerShell (Word fills in the contents pages and writes the PDFs). Text is in `chapters.py`; every number comes from `data.py`.
 1. **The user has not read it yet.** Both students have to be able to defend every sentence in the viva.
-2. **Guide's title.** Written as "Prof. Thomas Abraham J V". If it should be "Dr.", change the constant `GUIDE` in `build_report.py` and rebuild.
+2. **Guide's title** is "Dr. Thomas Abraham J V", confirmed by the user on 2026-10-13.
 3. **Kailash has to agree to Section 7.4.** The contribution split is the one Varun gave. The repository history shows the first pipeline, pruning included, arriving from Kailash's repository, so the two students should give the same account if asked.
 4. **Dates and signatures** on the declaration, certificate and acknowledgement are left blank for signing.
 5. **Acknowledgement:** the guide is described as an expert "in the field of Artificial Intelligence". Change it in `build_report.py` if another field fits better.

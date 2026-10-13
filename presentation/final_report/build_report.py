@@ -29,7 +29,7 @@ import eval_news_calibration as e          # on sys.path through data.py
 TITLE = "Uncertainty-Aware Evidence Pruning for Hallucination-Resistant Retrieval-Augmented Generation"
 PROGRAMME = "Computer Science and Engineering (Artificial Intelligence and Machine Learning)"
 SCHOOL = "School of Computer Science and Engineering"
-GUIDE = "Prof. Thomas Abraham J V"          # change to "Dr." here if that is the guide's title
+GUIDE = "Dr. Thomas Abraham J V"
 GUIDE_DESIGNATION = "Associate Professor Senior"
 HOD = "Dr. Tulasi Prasad Sariki"
 MONTH = "October 2026"
