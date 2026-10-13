@@ -258,7 +258,8 @@ def report():
             if not mine:
                 continue
             answers = [a for r in mine for a in (r["answer"], r["sample2"])]
-            judged = q["type"] == "answerable"
+            # The keyword judge needs the evaluation's regex keys; the demo-only questions have none.
+            judged = q["type"] == "answerable" and "keys" in q
             if judged:
                 verdicts = [judge(q, a) for a in answers]
                 tally = ", ".join(f"{verdicts.count(v)} {v}" for v in sorted(set(verdicts)))
