@@ -44,7 +44,7 @@ Cost-adapted substitute for Paper B's full attention-divergence probe (see `docs
 - **What it does not do.** It is not a reliable detector: at the calibrated threshold it flags more than half of the correct answers. Its weight and prompt wording were tuned on the news evaluation set and are not independently validated, and it is partly built in that pruning raises it, since pruning selects chunks by the same quantity.
 - **The scale (3.3)** only sets how the numbers read. It is twice the median answer-start entropy of incorrect answers, which puts typical scores near 0.8.
 - The CLI and Streamlit app label this reading simply "Predictive Token Entropy" / "Entropy".
-- **Compared at two decimals (2026-10-13, the user's request).** The flag is `round(score, 2) < 0.85`, so a score that is displayed as 0.85 is Confident; in effect the cut-off is 0.845. Before this, 0.8475 showed on the page as "0.85 / 0.85, Not confident". The flag rates quoted in this document and in the report were computed with the unrounded comparison. Under the new rule they move by about one point: on the 229 test questions 67% to 59% becomes 66% to 58% (150 and 133 flagged, against 153 and 135), wrong answers caught 50 of 64 and 41 of 57, correct answers flagged 100 of 165 and 92 of 172. Eight of the 576 saved runs fall in the band that changes. The evaluation scripts still use the unrounded comparison.
+- **The flag compares the unrounded score with the threshold** (`score < 0.85`). The page shows two decimals, so a score of 0.8475 appears as "0.85 / 0.85, Not confident". Comparing at two decimals (`round(score, 2) < 0.85`) was tried on 2026-10-13 at the user's request and reverted the same day, also at the user's request, because the bar on the page then stopped short of the threshold mark under a Confident label. It would have changed the flag for 8 of the 576 saved runs and moved the reported test-split flag rates from 67% and 59% to 66% and 58%. Nothing reported was ever computed with it.
 
 Full numbers and caveats: `docs/CHANGELOG.md` 2026-10-12, `backend/eval_onset_results.md` §3, `backend/eval_synthetic_check_results.md`. The rest of this section describes the original design and the calibration procedure, which still applies.
 
@@ -143,7 +143,7 @@ backend/                      the real, working pipeline implementation
   eval_k_sweep.py               k_retrieve / k_keep sweep (second teammate)
   eval_quantitative.py          the first small Kinaxis-plus-distractors comparison (Review 3)
   eval_*_results.* / *_raw.*    saved outputs of the scripts above (see docs/CHANGELOG.md for which score each used)
-  demo_rehearsal.py             runs the demo's candidate questions repeatedly without a seed; answers in demo_rehearsal.md and demo_rehearsal_rise.md (docs/SETUP_AND_TESTING.md §4c)
+  demo_rehearsal.py             runs the demo's candidate questions repeatedly without a seed, and with --retry the retry steps; answers in demo_rehearsal*.md (docs/SETUP_AND_TESTING.md §4c)
   demo_corpus.txt, demo_corpus_files/, setup_demo_corpus.py   the Review 3 live-demo corpus
 frontend/                     React + Vite + Tailwind chat UI, designed by the second teammate in Figma Make, wired to backend/api.py on 2026-10-12 (§11)
   src/api.ts                    the three calls to the API, and the types of what comes back

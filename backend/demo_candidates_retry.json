@@ -1,0 +1,15 @@
+{
+ "Pruning cut the paragraph with the answer; a retry can bring it back": [
+  "chennai_metro:A12",
+  "chennai_metro:A54",
+  "breakfast_scheme:A24"
+ ],
+ "Answer paragraph kept, first answer not confident; adding chunks 4 to 6 raises the score": [
+  "chennai_metro:A40",
+  "breakfast_scheme:A39",
+  "cricket_t20i:A28",
+  "sitharaman_investment:A30",
+  "breakfast_scheme:A15",
+  "chennai_metro:A17"
+ ]
+}

@@ -156,7 +156,7 @@ def ask(
     if result.get("groundedness") is not None:
         confidence_body += f"Groundedness (NLI)      : [bold]{result['groundedness']:.4f}[/bold] (best entailment vs. kept context, diagnostic input)\n"
     confidence_body += (
-        f"Combined Confidence     : [bold]{result['combined_score']:.4f}[/bold] vs. threshold [bold]{confidence_threshold}[/bold], compared at two decimals ({score_pct:.1f}% confidence | {risk_pct:.1f}% risk)\n"
+        f"Combined Confidence     : [bold]{result['combined_score']:.4f}[/bold] vs. threshold [bold]{confidence_threshold}[/bold] ({score_pct:.1f}% confidence | {risk_pct:.1f}% risk)\n"
         f"Signal Flag             : [{flag_color}]{result['flag']}[/{flag_color}]"
     )
     console.print(Panel(confidence_body, title=f"[bold {flag_color}]Confidence Calibration[/bold {flag_color}]", expand=False))

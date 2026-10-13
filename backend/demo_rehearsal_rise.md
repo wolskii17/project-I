@@ -134,7 +134,7 @@ Gold answer: About 19.34 lakh students
 
 Gold answer: Ishan Kishan
 
-**baseline** (631 words of context, entropy 1.90): 4 correct of 4 answers. Score 0.772 to 0.774, Not Confident on 2 of 2 runs.
+**baseline** (631 words of context, entropy 1.90): 8 correct of 8 answers. Score 0.770 to 0.775, Not Confident on 4 of 4 runs.
 
 | Run | Sample | Verdict | Answer (start) |
 |---|---|---|---|
@@ -142,8 +142,12 @@ Gold answer: Ishan Kishan
 | 1 | second | correct | Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. The passage states that Abhishek Sharma was the protagonist in the 108-run second wicket alliance with Ishan Kishen, indicating that these were the players involved in the partnership. |
 | 2 | shown | correct | Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. According to the text, Abhishek Sharma formed a partnership worth 108 runs with Ishan Kishan, indicating that these were the players involved in the specified run rate. No other player is mentioned alongside Abhishek in this particular alliance. Therefo |
 | 2 | second | correct | Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. The passage states that "Abhishek was the protagonist in the 108-run secondwicket alliance (40 balls) with Ishan Kishan." This indicates that Abhishek Sharma formed the partnership with Ishan Kishan, while Sanju Samson departed early in the innings. The |
+| 3 | shown | correct | Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. According to the text, Abhishek Sharma formed a partnership worth 108 runs with Ishan Kishan, indicating that these were the players involved in the second-wicket alliance mentioned in the passage. |
+| 3 | second | correct | Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. This information can be found in the given text where it states "Abhishek was the protagonist in the 108-run secondwicket alliance (40 balls) with Ishan Kishan". The rest of the passage provides additional details about the match, including the scorecar |
+| 4 | shown | correct | Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. According to the given text, Abhishek Sharma formed a partnership worth 108 runs with Ishan Kishan, indicating that these two batsmen were playing together throughout the innings. This information supports the statement that Abhishek Sharma partnered wi |
+| 4 | second | correct | Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. The passage states that Abhishek was the protagonist in the 108-run second wicket alliance with Ishan Kishnan, indicating that these were the two batsmen involved in the partnership. |
 
-**pruned** (167 words of context, entropy 1.06): 4 correct of 4 answers. Score 0.839 to 0.876, Not Confident on 1 of 2 runs.
+**pruned** (167 words of context, entropy 1.06): 8 correct of 8 answers. Score 0.839 to 0.876, Not Confident on 1 of 4 runs.
 
 | Run | Sample | Verdict | Answer (start) |
 |---|---|---|---|
@@ -151,6 +155,10 @@ Gold answer: Ishan Kishan
 | 1 | second | correct | Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. Based on the given context, Abhishek Sharma formed a partnership worth 108 runs with Ishan Kishan during their innings. This information is clearly stated in the text where it mentions "the 108-run second-wickets" that included both players. Therefore,  |
 | 2 | shown | correct | Ishan Kishan The information given clearly states that Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. Therefore, the correct answer is: Abhishek Sharma shared the 1st wicket alliance with Ishan Kishen. |
 | 2 | second | correct | Ishan Kishan The information given clearly states that Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. Therefore, the correct answer is: Ishan Kishan. |
+| 3 | shown | correct | Ishan Kishan The passage states that "Abhishek was the protagonist in the 108-run second-wicket alliance (40 balls) with Ishan Kishan". This clearly indicates that Abhishek Sharma shared the 108-run second wicket alliance with Ishan Kishan. Therefore, the correct answer is that Abhishek Sharma shared the second wicket alliance w |
+| 3 | second | correct | Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. Based on the given context, it is clear that Abhishek Sharma formed this partnership with Ishan Kishan during the 108-run second wicket alliance mentioned in the text. This information is directly stated in the passage, making it unnecessary to provide  |
+| 4 | shown | correct | Abhishek Sharma shared the 108-run second-wicket alliance with Ishan Kishan. According to the given text, Abhishek was part of a partnership with Ishan Kishan that lasted until the ninth over when both players were dismissed. The passage does not mention any other player sharing this particular wicket. Therefore, based solely on |
+| 4 | second | correct | Ishan Kishan The information given states that Abhishek was the protagonist in the 108-run second-wicket alliance (40 balls) with Ishan Kishan. Therefore, the correct answer is that Abhishek shared the 108-run second wicket alliance with Ishan Kishan. |
 
 ### breakfast_scheme:A54: Which micronutrient deficiencies has research associated with poor dietary diversity?
 
@@ -354,7 +362,7 @@ Gold answer: September 22, 2026
 
 Gold answer: Strategic resource security
 
-**baseline** (714 words of context, entropy 1.61): 4 correct of 4 answers. Score 0.799 to 0.818, Not Confident on 2 of 2 runs.
+**baseline** (714 words of context, entropy 1.61): 8 correct of 8 answers. Score 0.799 to 0.829, Not Confident on 4 of 4 runs.
 
 | Run | Sample | Verdict | Answer (start) |
 |---|---|---|---|
@@ -362,8 +370,12 @@ Gold answer: Strategic resource security
 | 1 | second | correct | Strategic resource security. Based on the given text, Sitharaman stated that strategic resource security "sits at the centre of macroeconomic policy." This indicates that according to her perspective, strategic resource security plays a crucial role in shaping macroeconomic policies. The context suggests that this priority align |
 | 2 | shown | correct | Strategic resource security. According to the given text, Sitharaman stated that strategic resource security "sits at the centre of macroeconomic policy." This indicates that strategic resource security is considered crucial for managing the country's economic policies. |
 | 2 | second | correct | Strategic resource security. Based on the given text, Sitharaman emphasized that strategic resource security "sits at the centre of macroeconomic policy." This indicates her belief that securing strategic resources is crucial for managing the country's economy effectively. |
+| 3 | shown | correct | Strategic resource security. Based on the given text, Sitharaman emphasized that strategic resource security sits at the center of macroeconomic policy. This aligns with her statement that "strategic resource security 'sits at the centre of macroeconomic policy'" during her remarks at the Kautilya Economic Conclave organized by  |
+| 3 | second | correct | Strategic resource security. Based on the given text, Sitharaman emphasized that strategic resource security "sits at the centre of macroeconomic policy." This statement reflects her focus on ensuring the country's strategic resources remain secure, which is crucial for maintaining macroeconomic stability and overall economic he |
+| 4 | shown | correct | Strategic resource security sits at the centre of macroeconomic policy according to Sitharaman. This aligns with her statement that global openness remains important, adding that a more resilient global economy will need countries to diversify partnerships, keep markets open, honour commitments, and work together to keep trade s |
+| 4 | second | correct | Strategic resource security sits at the centre of macroeconomic policy according to Sitharaman. This aligns with her statement that global openness remains important, adding that a more resilient global economy will need countries to diversify partnerships, keep markets open, honour commitments, and work together to keep trade s |
 
-**pruned** (218 words of context, entropy 1.02): 4 correct of 4 answers. Score 0.830 to 0.861, Not Confident on 1 of 2 runs.
+**pruned** (218 words of context, entropy 1.02): 8 correct of 8 answers. Score 0.830 to 0.867, Not Confident on 1 of 4 runs.
 
 | Run | Sample | Verdict | Answer (start) |
 |---|---|---|---|
@@ -371,6 +383,10 @@ Gold answer: Strategic resource security
 | 1 | second | correct | Strategic resource security. The text states that strategic resource security "sits at the centre of macroeconomic policy", indicating that this concept holds significant importance in managing economic affairs. This conclusion is drawn from Sitharaman's statement about prioritizing structural autonomy in strategic inputs, empha |
 | 2 | shown | correct | Strategic resource security. The text states that "strategic resource security 'sits at the centre of macroeconomic policy'." This indicates that Sitharaman believes strategic resource security is crucial for managing economic stability and growth. Therefore, the correct answer is: Strategic resource security sits at the centre  |
 | 2 | second | correct | Strategic resource security. The text states that strategic resource security "sits at the centre of macroeconomic policy", indicating that this concept holds significant importance in shaping economic policies. |
+| 3 | shown | correct | Strategic resource security. The text states that "strategic resource security 'sits at the centre of macroeconomic policy'." This aligns with Sitharaman's statement about the importance of strategic resource security in preparing for the coming years. The context mentions this as an area where India needs to focus due to global |
+| 3 | second | correct | Strategic resource security. The passage states that "strategic resource security 'sits at the centre of macroeconomic policy'" referring to Sitharaman's statement about the importance of this topic. |
+| 4 | shown | correct | Strategic resource security sits at the centre of macroeconomic policy according to Sitharaman. The text mentions this as part of her statement about preparing for the coming years, emphasizing the importance of strategic resource security in maintaining macroeconomic stability. |
+| 4 | second | correct | Strategic resource security. The passage states that strategic resource security "sits at the centre of macroeconomic policy", indicating that this concept holds significant importance in shaping economic policies. This conclusion is drawn from the context where Sitharaman emphasized the critical role of strategic resource secur |
 
 ### breakfast_scheme:A36: In which four districts did all beneficiary schools studied record attendance gains?
 
@@ -670,7 +686,7 @@ Gold answer: Phase III
 
 Gold answer: Vadapalani
 
-**baseline** (632 words of context, entropy 1.84): 4 correct of 4 answers. Score 0.782 to 0.802, Not Confident on 2 of 2 runs.
+**baseline** (632 words of context, entropy 1.84): 8 correct of 8 answers. Score 0.748 to 0.802, Not Confident on 4 of 4 runs.
 
 | Run | Sample | Verdict | Answer (start) |
 |---|---|---|---|
@@ -678,8 +694,12 @@ Gold answer: Vadapalani
 | 1 | second | correct | The new Metro stretch connects Chennai's western suburbs with the existing network at Vadapalani. According to the given context, the new Metro stretch connects Chennai's western suburban areas with the existing network at Vadapallli. This information is derived from the statement "The new Metro stretch connects Chennai's wester |
 | 2 | shown | correct | The new Metro stretch connects Chennai's western suburbs with the existing network at Vadapalani. According to the given context, the new Metro stretch connects Chennai's western suburban areas with the existing network at Vadapallini. This information is derived from the statement "The new Metro stretch connects Chennai's weste |
 | 2 | second | correct | The new Metro stretch connects Chennai's western suburbs with the existing network at Vadapalani. According to the given context, the new Metro stretch connects Chennai's western suburban areas with the existing network at Vadapallli. This information is derived from the statement "The new Metro stretch connects Chennai's wester |
+| 3 | shown | correct | The new Metro stretch connects Chennai's western suburbs with the existing network at Vadapalani. To arrive at this answer, I analyzed the given text, focusing on the information about the new Metro stretch's location and its relationship with the existing network. Specifically, the passage states "The new Metro stretch connects |
+| 3 | second | correct | The new Metro stretch connects with the existing network at Vadapalani. To arrive at this answer, I analyzed the given text, focusing on the information provided about the new Metro stretch's starting point (Poonamallee Bypass) and its destination (Vadapalani). This allowed me to deduce that the new Metro stretch connects with t |
+| 4 | shown | correct | The new Metro stretch connects with the existing network at Vadapalani. According to the given context, "the new Metro stretch connects Chennai's western suburbs with the existing network at Vadapallini." This information is clearly stated in the passage, answering the question directly without any ambiguity. To provide a concis |
+| 4 | second | correct | The new Metro stretch connects Chennai's western suburbs with the existing network at Vadapalani. To arrive at this answer, I analyzed the given text which states "The new Metro stretch connects Chennai's western outskirts with the existing network at Vadapallini". This sentence clearly indicates that the new metro line connects |
 
-**pruned** (173 words of context, entropy 1.43): 4 correct of 4 answers. Score 0.835 to 0.836, Not Confident on 2 of 2 runs.
+**pruned** (173 words of context, entropy 1.43): 8 correct of 8 answers. Score 0.831 to 0.837, Not Confident on 4 of 4 runs.
 
 | Run | Sample | Verdict | Answer (start) |
 |---|---|---|---|
@@ -687,6 +707,10 @@ Gold answer: Vadapalani
 | 1 | second | correct | The new Metro stretch connects with the existing network at Vadapalani. To arrive at this conclusion, we analyzed the information provided about the Metro inauguration, specifically focusing on the details given regarding the connection point between the new metro extension and the existing network. This connection is mentioned  |
 | 2 | shown | correct | The new Metro stretch connects with the existing network at Vadapalani. To arrive at this answer, I analyzed the given text, focusing on the information about the connection point mentioned near the end of the passage: "the new Metro stretch connects Chennai's western suburbs with the existing network at Vadapallai". This senten |
 | 2 | second | correct | The new Metro stretch connects with the existing network at Vadapalani. This answer is derived by identifying the key information about the connection point mentioned in the text - "the new Metro stretch connects Chennai's western suburbs with the existing network at Vadapallai". This indicates that Vadapalani is the station whe |
+| 3 | shown | correct | The new Metro stretch connects Chennai's western suburbs with the existing network at Vadapalani. To arrive at this answer, I analyzed the given text which states "The new Metro stretch connects Chennai's western outskirts with the existing network at Vadapallai". This sentence clearly indicates that the connection point is Vada |
+| 3 | second | correct | The new Metro stretch connects Chennai's western suburbs with the existing network at Vadapalani. To arrive at this answer, I analyzed the given text, focusing on the information about the connection point mentioned after mentioning "the new Metro stretch". This clearly indicates that the new Metro stretch connects with the exis |
+| 4 | shown | correct | The new Metro stretch connects Chennai's western suburbs with the existing network at Vadapalani. To arrive at this answer, I analyzed the given text, focusing on the information about the connection point mentioned in the passage. Specifically, the sentence states "the new Metro stretch connects Chennai's western... with the ex |
+| 4 | second | correct | The new Metro stretch connects with the existing network at Vadapalani. This answer is derived by identifying the specific information about the connection point mentioned in the given text, which states "the new Metro stretch connects Chennai's western suburbs with the existing network at Vadapallai". This clearly indicates tha |
 
 ### chennai_metro:A39: At which temple did Modi offer prayers?
 
@@ -840,7 +864,7 @@ Gold answer: 17.53 lakh
 
 Gold answer: Six years
 
-**baseline** (660 words of context, entropy 1.43): 4 correct of 4 answers. Score 0.825 to 0.846, Not Confident on 2 of 2 runs.
+**baseline** (660 words of context, entropy 1.43): 8 correct of 8 answers. Score 0.825 to 0.846, Not Confident on 4 of 4 runs.
 
 | Run | Sample | Verdict | Answer (start) |
 |---|---|---|---|
@@ -848,8 +872,12 @@ Gold answer: Six years
 | 1 | second | correct | Six years. Based on the information provided in the context, it states that "it was the first run on the first operational stretch of Chennai Metro Rail's Phase II, a project six years in the making." This clearly indicates that the Phase II of Chennai Metro Rail took six years to complete. |
 | 2 | shown | correct | Six years. Based on the information provided in the context, it states that the Chennai Metro Rail's Phase II project took six years to complete. This aligns with the statement made earlier in the text which mentions that the project was "six years in the making". Therefore, the correct answer is that Chennai Metro Rail's Phase  |
 | 2 | second | correct | Six years. Based on the information provided in the context, Chennai Metro Rail's Phase II project took six years to complete. Specifically, the passage states: "It was the first run on the first operational stretch of Chennai Metro Rail's Phase II, a project six years in the making." This indicates that the entire Phase II proj |
+| 3 | shown | correct | Six years. Based on the information provided in the context, it states that the Chennai Metro Rail's Phase II project was "a project six years in the making". This indicates that the entire duration of the Phase II construction took six years. Therefore, the correct answer is that Chennai Metro Rail's Phase II was in the making  |
+| 3 | second | correct | Six years. Based on the information provided in the context, Chennai Metro Rail's Phase II project took six years to complete. This can be inferred from the statement: "It was the first run on the first operational stretch of Chennai Metro Rail's Phase II, a project six years in the making." The phrase "six years in the making"  |
+| 4 | shown | correct | Six years. Based on the information provided in the context, it states that "it was the first run on the first operational stretch of Chennai Metro Rail's Phase II, a project six years in the making." This clearly indicates that the Phase II of Chennai Metro Rail took six years to complete. Therefore, the correct answer is that  |
+| 4 | second | correct | Six years. Based on the information provided in the context, Chennai Metro Rail's Phase II project was described as being "six years in the making". This indicates that the entire duration of construction and preparation for this particular rail expansion took approximately six years. |
 
-**pruned** (160 words of context, entropy 1.09): 4 correct of 4 answers. Score 0.858 to 0.860, Not Confident on 0 of 2 runs.
+**pruned** (160 words of context, entropy 1.09): 8 correct of 8 answers. Score 0.833 to 0.881, Not Confident on 1 of 4 runs.
 
 | Run | Sample | Verdict | Answer (start) |
 |---|---|---|---|
@@ -857,6 +885,10 @@ Gold answer: Six years
 | 1 | second | correct | Six years. Based on the information provided in the context, it is stated that "it was the first run on the first operational stretch of Chennai Metro Rail's Phase II, a project six years in the making." Therefore, Chennai Metro Rail's Phase II has been in the making for six years. This conclusion is drawn from the fact that the |
 | 2 | shown | correct | Six years. Based on the information provided in the context, Chennai Metro Rail's Phase II has been in the making for six years. This can be inferred from the statement "it was the first run on the first operational stretch of Chennai Metro Rail's Phase II, a project six years in the making." The phrase "six years in the making" |
 | 2 | second | correct | Six years. Based on the information provided in the context, it is stated that "it was the first run on the first operational stretch of Chennai Metro Rail's Phase II, a project six years in the making." This indicates that the Phase II of Chennai Metro Rail took six years to complete from its inception until its official openin |
+| 3 | shown | correct | Six years. Based on the information provided in the context, it is stated that "it was the first run on the first operational stretch of Chennai Metro Rail's Phase II, a project six years in the making." This indicates that the entire Phase II project took six years from its inception until completion. |
+| 3 | second | correct | Six years. Based on the information provided in the context, it is stated that "it was the first run on the first operational stretch of Chennai Metro Rail's Phase II, a project six years in the making." This clearly indicates that the Phase II of Chennai Metro Rail took six years to complete from its inception until its initial |
+| 4 | shown | correct | Six years. Based on the information provided in the context, it is stated that "the project [Chennai Metro Rail's Phase II] was six years in the making." This indicates that the construction and development of Phase II of the Chennai Metro Rail system took approximately six years from its inception until completion. |
+| 4 | second | correct | Six years. Based on the information provided in the context, it is stated that "the project six years in the making" refers to Chennai Metro Rail's Phase II. Therefore, the metro project has been in development for six years. This duration aligns with the timeline mentioned in the text where the project started as early as 2018  |
 
 ### breakfast_scheme:A19: About how many children did the first phase of the Chief Minister's Breakfast Scheme cover?
 
@@ -1217,4 +1249,66 @@ Gold answer: Rahul Gandhi
 | 1 | second |  | To determine the price of each egg supplied to schools in 1989, we need to look at the information given in the context. According to the text, in 1989, the M Karunanidhi government introduced one boiled egg every fortnight as part of their meal program for children aged 5 to 15. However, no specific price is mentioned for these |
 | 2 | shown |  | To determine the price of each egg supplied to schools in 1989, we need to analyze the information given in the context. According to the text, "In 1989, the M Karunanidhi government introduced one boiled egg every fortnight." This statement indicates that the price of each egg was set annually as part of the government's policy |
 | 2 | second |  | To determine the price of each egg supplied to schools in 1989, we need to look at the information given in the context. According to the text, "In 1989, the M Karunanidhi government introduced one boiled egg every fortnight." This indicates that the price of each egg was set at one boiled egg per fortnight during this period. H |
+
+## Already in the first rehearsal, topped up here as backups
+
+### chennai_metro:A10: Where did Vijay host Rahul Gandhi for lunch?
+
+Gold answer: At his Neelankarai home
+
+**baseline** (706 words of context, entropy 1.09): 8 correct of 8 answers. Score 0.861 to 0.877, Not Confident on 0 of 4 runs.
+
+| Run | Sample | Verdict | Answer (start) |
+|---|---|---|---|
+| 1 | shown | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. This information is derived from the context provided, which states that on Saturday, Vijay hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his NeelaKarai home. The passage describes how Vijay's actions during the weekend were noteworthy due  |
+| 1 | second | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. This information can be found in the first sentence of the given text, which states that on Saturday, Vijay hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home. |
+| 2 | shown | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home on Saturday. To arrive at this answer, I analyzed the given text which states that on Saturday, Vijay hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his NeelaKarai home. This information directly answers the question asked. No further calcula |
+| 2 | second | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. This information is derived from the given text which states that on Saturday, Vijay hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home. To arrive at this conclusion, we identified the relevant sentence mentioning the lunch  |
+| 3 | shown | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. This information can be found in the first sentence of the given text, which states "On Saturday, he hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home." To arrive at this answer, I carefully read through the entire passage, |
+| 3 | second | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. This information can be found in the first sentence of the given text, which states that "On Saturday, he hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home." The location mentioned is clearly specified as Vijay's Neelankara |
+| 4 | shown | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. This information can be found in the first sentence of the given text, which states that "On Saturday, he hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home." The location mentioned is specifically identified as "Neelankarai |
+| 4 | second | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home on Saturday. This information can be found in the first sentence of the given text, which states that "On Saturday, he hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home." The rest of the passage details Vijay's interactions  |
+
+**pruned** (223 words of context, entropy 0.74): 8 correct of 8 answers. Score 0.877 to 0.912, Not Confident on 0 of 4 runs.
+
+| Run | Sample | Verdict | Answer (start) |
+|---|---|---|---|
+| 1 | shown | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. This information is derived from the given context which states that "On Saturday, he [Vijay] hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela... |
+| 1 | second | correct | At his Neelankarai home. Vijay hosted Rahul Gandhi for lunch at his Neelankarai home during the political weekend described in the context. This information is explicitly stated in the first sentence of the given text. |
+| 2 | shown | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. To arrive at this answer, I analyzed the given text which states "On Saturday, he hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home." This sentence clearly indicates that Vijay hosted Rahul Gandhi for lunch in his Neelankar |
+| 2 | second | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. This information is derived from the given context which states that "On Saturday, he hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home." |
+| 3 | shown | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. To arrive at this answer, I analyzed the given text which states that "On Saturday, he [Vijay] hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home." This sentence clearly indicates where the meeting took place. |
+| 3 | second | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. This information is derived from the given context where it states that "On Saturday, he [Vijay] hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home." The location mentioned matches exactly with the description provided in th |
+| 4 | shown | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. This information is derived from the given context which states that "On Saturday, he hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela karai home." The rest of the passage describes Vijay's interactions with both Modi and Gandhi duri |
+| 4 | second | correct | Vijay hosted Rahul Gandhi for lunch at his Neelankarai home. To arrive at this answer, I analyzed the given text which states that "On Saturday, he [Vijay] hosted Leader of the Opposition in the Lok Sabha Rahul Gandhi for lunch at his Neela Karai home." This sentence clearly indicates where the meeting occurred, making it the co |
+
+### cricket_t20i:A24: How many runs was the second-wicket alliance involving Abhishek Sharma worth?
+
+Gold answer: 108
+
+**baseline** (597 words of context, entropy 0.46): 8 correct of 8 answers. Score 0.873 to 0.946, Not Confident on 0 of 4 runs.
+
+| Run | Sample | Verdict | Answer (start) |
+|---|---|---|---|
+| 1 | shown | correct | The second-wicket alliance involving Abhishek Sharma was worth 108 runs. This information can be derived from the given text where it states that Abhishek was the protagonist in the 108-run second-wicket alliance with Ishan Kishan. |
+| 1 | second | correct | 108 runs. To determine how many runs were scored by the second-wicket alliance involving Abhishek Sharma, we need to add together the scores of each player involved in the partnership. In this case, the scorecard shows that Abhishek Sharma scored 69 runs while Ishan Kishan scored 30 runs. Therefore, the total number of runs scor |
+| 2 | shown | correct | 108 runs. To determine how many runs the second-wicket alliance involving Abhishek Sharma was worth, we need to consider the total score of the innings. The passage states that the partnership resulted in a total run count of 108. Therefore, the value of the second-wicket alliance involving Abhi Sharma was 108 runs. This informa |
+| 2 | second | correct | 108 runs. The second-wicket alliance involving Abhishek Sharma and Ishan Kishan was worth 108 runs. This information can be found in the given text where it states, "But once Chase inflicted a double blow on the home side with the scalps of Kishan and skipper Shreyas Iyer in the ninth over, the visiting team marched right back i |
+| 3 | shown | correct | 108 runs. The second-wicket alliance involving Abhishek Sharma and Ishan Kishan was worth 108 runs. This information can be derived from the given text, which states that Abhishek was the protagonist in the 108-run second-wicket alliance with Ishan Kishan. |
+| 3 | second | correct | The second-wicket alliance involving Abhishek Sharma was worth 108 runs. This information can be derived from the given text, which states that Abhishek was the protagonist in the 108-run second-wicket alliance with Ishan Kishan. |
+| 4 | shown | correct | The second-wicket alliance involving Abhishek Sharma was worth 108 runs. This information can be derived from the given text where it states that Abhishek was the protagonist in the 108-run second-wicket alliance with Ishan Kishan. |
+| 4 | second | correct | The second-wicket alliance involving Abhishek Sharma was worth 108 runs. This information can be extracted from the given text where it states "Abhishek was the protagonist in the 108-run second-wicket alliance (40 balls) with Ishan Kishan". |
+
+**pruned** (195 words of context, entropy 0.28): 8 correct of 8 answers. Score 0.903 to 0.967, Not Confident on 0 of 4 runs.
+
+| Run | Sample | Verdict | Answer (start) |
+|---|---|---|---|
+| 1 | shown | correct | 108 runs. To arrive at this answer, we need to understand that the context states "The second-wicket alliance (40 balls) with Ishan Kishan" was responsible for scoring 108 runs against the opposition. Therefore, the total contribution of this partnership is 108 runs. This information is derived directly from the given text witho |
+| 1 | second | correct | 108 runs. To arrive at this answer, we need to understand that "second-wicket alliance" refers to the partnership between two players who form the middle order of a cricket team. In this case, it specifically mentions Abhishek Sharma and Ishan Kishan forming such an alliance. Given the information provided about their performanc |
+| 2 | shown | correct | 108 runs. The second-wicket alliance between Abhishek Sharma and Ishan Kishan was responsible for scoring 108 runs against the West Indies in the match described. This partnership played a crucial role in helping India maintain control of the game despite initial setbacks. Despite losing key players like Sanju Samson and Shreyas |
+| 2 | second | correct | 108 runs. The second-wicket alliance between Abhishek Sharma and Ishan Kishan was worth 108 runs. This is evident from the context where it states "the Men in Blue breached the 200-run mark yet again, recording 223 courtesy of opener Abhishek Sharma's blast (69, 30b, 6x4, 5x6)." The total score recorded by the Men in Blue after  |
+| 3 | shown | correct | 108 runs. The second-wicket alliance between Abhishek Sharma and Ishan Kishan contributed 108 runs to the scorecard during the match. This information is derived from the given context where it states "the 108-run second-wicket alliance (40 balls) with Ishan Kishan". Therefore, the total contribution of this partnership towards  |
+| 3 | second | correct | 108 runs. To arrive at this answer, we need to understand that "second-wicket alliance" refers to the partnership between two batsmen who are typically playing together towards the end of a match. In this case, it specifically mentions Abhishek Sharma and Ishan Kishan forming such an alliance, scoring 108 runs collectively. Ther |
+| 4 | shown | correct | 108 runs. Based on the information provided, the second-wicket alliance between Abhishek Sharma and Ishan Kishan resulted in 108 runs. This is evident from the statement "Abhishek was the protagonist in the 108-run second-wicket alliance (40 balls) with Ishan Kishan". Therefore, the total contribution of this partnership to the  |
+| 4 | second | correct | 108 runs. The second-wicket alliance between Abhishek Sharma and Ishan Kishan contributed 108 runs to the scorecard during the match. This information is derived from the given context where it states "Abhishek was the protagonist in the 108-run second-wicket alliance (40 balls) with Ishan Kishan". Therefore, the total contribut |
 

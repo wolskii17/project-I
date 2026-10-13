@@ -18,6 +18,12 @@ A second candidate list can be run under its own name, leaving the first untouch
 
     python demo_rehearsal.py --candidates demo_candidates_rise.json --out demo_rehearsal_rise
 
+With --retry it rehearses the retry instead: each candidate is asked once in the pruned
+condition with the automatic retry on, and then the page's "Retry with more evidence" step
+is repeated until every retrieved chunk has been used (about 50 s per question and round):
+
+    python demo_rehearsal.py --retry --candidates demo_candidates_retry.json --out demo_rehearsal_retry
+
 What is fixed and what varies. Retrieval, the chunks IGP keeps and the entropy reading
 are forward passes with no sampling, so they are the same on every run. Only the answer
 text and the consistency reading (30% of the score) change between runs.
@@ -126,6 +132,79 @@ def collect(rounds):
                       f"{record['score']:.3f} {record['flag']:13s} {record['answer'][:60]!r}", flush=True)
 
 
+def collect_retries(rounds):
+    """The retry, rehearsed the way the page does it. One record per question and round,
+    holding every attempt: the first answer from keep_k chunks, the automatic retry if the
+    first answer was flagged, then one manual step per further batch of chunks. As on the
+    page, a new answer replaces the one shown only if it scores higher."""
+    from src.pipeline import Pipeline
+
+    questions = load_candidates()
+    done = {(r["id"], r["round"]) for r in load_runs()}
+    p = Pipeline()
+    if len(p.chunks) != 44:
+        print(f"WARNING: the index holds {len(p.chunks)} chunks, not the 44 news paragraphs.")
+
+    for rnd in range(1, rounds + 1):
+        for q in questions:
+            if (q["id"], rnd) in done:
+                continue
+            start = time.time()
+            res = p.run(question=q["question"], top_k=TOP_K, keep_k=KEEP_K, use_pruning=True, use_regen=True)
+            attempts = [{"kind": "first", "chunks": len(res["pruned"]), "score": res["initial_score"],
+                         "flag": res["initial_flag"], "answer": res["initial_answer"]}]
+            shown = 0
+            if res["regen_attempted"]:
+                attempts.append({"kind": "auto", "chunks": len(res["pruned"]) + len(res["regen_added"]),
+                                 "score": res["regenerated_score"], "flag": res["regenerated_flag"],
+                                 "answer": res["regenerated_answer"]})
+                shown = 1 if res["regen_fired"] else 0
+            # Manual steps only make sense where a retry was called for in the first place.
+            while res["regen_attempted"] and attempts[-1]["chunks"] < len(res["retrieved"]):
+                more = p.answer_from_top_ranked(q["question"], n_context=attempts[-1]["chunks"] + KEEP_K,
+                                                top_k=TOP_K, keep_k=KEEP_K)
+                attempts.append({"kind": "manual", "chunks": len(more["pruned"]) + len(more["added"]),
+                                 "score": more["combined_score"], "flag": more["flag"], "answer": more["answer"]})
+                if more["combined_score"] > attempts[shown]["score"]:
+                    shown = len(attempts) - 1
+            record = {"id": q["id"], "round": rnd, "attempts": attempts, "shown": shown,
+                      "seconds": round(time.time() - start, 2)}
+            with open(RAW, "a", encoding="utf-8") as f:
+                f.write(json.dumps(record) + "\n")
+            trail = " -> ".join(f"{a['chunks']}:{a['score']:.3f}" for a in attempts)
+            print(f"[round {rnd}] {q['id']} {record['seconds']:5.1f}s  {trail}  (shown: {attempts[shown]['chunks']} chunks)", flush=True)
+
+
+def report_retries():
+    runs = load_runs()
+    lines = [
+        "# Retry rehearsal",
+        "",
+        "Each candidate asked in the pruned condition with the automatic retry on, then the manual "
+        "\"Retry with more evidence\" step repeated until all retrieved chunks were used. One block per "
+        "run. The attempt marked **shown** is the one the page would end on: a new answer replaces "
+        "the shown one only if it scores higher. No automatic verdicts; the answers have to be read.",
+        "",
+    ]
+    group = None
+    for q in load_candidates():
+        if q["group"] != group:
+            group = q["group"]
+            lines += [f"## {group}", ""]
+        lines += [f"### {q['id']}: {q['question']}", ""]
+        lines += [f"Gold answer: {q['gold']}" if q["type"] == "answerable" else "Not answerable from the documents.", ""]
+        for r in [r for r in runs if r["id"] == q["id"]]:
+            lines += [f"Run {r['round']}:", "", "| Attempt | Chunks | Score | Label | Answer (start) |", "|---|---|---|---|---|"]
+            for i, a in enumerate(r["attempts"]):
+                name = {"first": "First answer", "auto": "Automatic retry", "manual": "Retry"}[a["kind"]]
+                text = " ".join(a["answer"].split())[:330].replace("|", "/")
+                lines.append(f"| {name}{' (**shown**)' if i == r['shown'] else ''} | {a['chunks']} | {a['score']:.3f} | {a['flag']} | {text} |")
+            lines.append("")
+    with open(REPORT, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"Wrote {REPORT} from {len(runs)} runs.")
+
+
 # -----------------------------------------------------------------------------
 # Step 2: report (no GPU)
 # -----------------------------------------------------------------------------
@@ -192,12 +271,19 @@ if __name__ == "__main__":
                         help="JSON file {group label: [question ids]} to use instead of the list above")
     parser.add_argument("--out", default="demo_rehearsal",
                         help="base name of the raw and report files")
+    parser.add_argument("--retry", action="store_true",
+                        help="rehearse the retry (automatic, then manual steps) instead of the comparison")
     args = parser.parse_args()
     if args.candidates:
         with open(args.candidates, encoding="utf-8") as f:
             CANDIDATES = list(json.load(f).items())
     RAW = os.path.join(BACKEND_DIR, f"{args.out}_raw.jsonl")
     REPORT = os.path.join(BACKEND_DIR, f"{args.out}.md")
-    if not args.report:
-        collect(args.rounds)
-    report()
+    if args.retry:
+        if not args.report:
+            collect_retries(args.rounds)
+        report_retries()
+    else:
+        if not args.report:
+            collect(args.rounds)
+        report()
