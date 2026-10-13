@@ -1,16 +1,16 @@
 # Session Handoff
 
-**If you are a new Claude instance picking this up: read `CLAUDE.md` at the repo root first.** It is the primary reference and links to `docs/PROJECT_SPEC.md` (what and why), `docs/ARCHITECTURE.md` (how), `docs/CHANGELOG.md` (dated log) and `docs/SETUP_AND_TESTING.md` (how to run things). This file is *not* authoritative. It is a disposable note rewritten at the end of each session. If anything here conflicts with `docs/`, trust `docs/`.
+**If you are a new Claude instance picking this up: read `CLAUDE.md` at the repo root first.** It is the primary reference and links to `docs/PROJECT_SPEC.md` (what and why), `docs/ARCHITECTURE.md` (how), `docs/CHANGELOG.md` (dated log), `docs/SETUP_AND_TESTING.md` (how to run things) and `docs/DEMO_QUESTIONS.md` (what to ask in the demo). This file is *not* authoritative. It is a disposable note rewritten at the end of each session. If anything here conflicts with `docs/`, trust `docs/`.
 
 This file's job: say where the project stands and what is left to do.
 
 ---
 
-## Where things stand (end of 2026-10-12)
+## Where things stand (end of 2026-10-13)
 
-- **Everything is on `main` and pushed** to the shared repository (`github.com/Kailash-Murali/project-I`, remote name `teammate`). The working tree is clean.
-- **The system is complete and runs three ways:** the CLI (`backend/cli.py`), the Streamlit app (`backend/app.py`), and the React page (`frontend/`, through `backend/api.py`). The user tried the React page, approved its style, and had it widened and its text enlarged for a projector.
-- **The method is fixed:** retrieve 10 chunks, IGP pruning keeps 3, generate, score confidence. An optional single retry exists and is off by default and off in every reported result.
+- **Everything is on `main` and pushed** to the shared repository (`github.com/Kailash-Murali/project-I`, remote name `teammate`). The working tree is clean. The session's work was done on the branches `demo-rehearsal` and `manual-retry`, both now merged.
+- **The system is complete and runs three ways:** the CLI (`backend/cli.py`), the Streamlit app (`backend/app.py`), and the React page (`frontend/`, through `backend/api.py`).
+- **The method is unchanged:** retrieve 10 chunks, IGP pruning keeps 3, generate, score confidence, flag below 0.85. The automatic retry is still a single optional retry, off by default and off in every reported result.
 - **The result the project rests on** (288 questions over four news articles published after the model's training cutoff):
 
   | | Baseline | Pruned |
@@ -23,15 +23,28 @@ This file's job: say where the project stands and what is left to do.
 
   The drop in invented answers is statistically significant (p = 0.036). The confidence score rises only slightly under pruning and is a weak detector of wrong answers; the docs and the report say so.
 
+## What was done on 2026-10-13
+
+All of it was preparation for the panel demo. Nothing reported changed, and the project report was not touched.
+
+- **The demo is planned on the React page**, with the 44 news paragraphs indexed.
+- **The demo questions are chosen, rehearsed and approved.** `docs/DEMO_QUESTIONS.md` is the single list: 22 comparison questions where the confidence score rises under pruning, 7 where pressing the retry turns a Not confident answer Confident, 4 where the retry improves the answer without crossing the threshold, 3 answer-quality examples the user chose not to lead with, and a list of what to avoid. The user tested every question on the page and approved them.
+- **How they were found:** the entropy part of the score involves no sampling, so the saved readings say in advance where the score must rise. Candidates were then run live several times with `backend/demo_rehearsal.py` and every answer read. Many candidates failed live.
+- **Nine of the approved questions are demo-only.** The evaluation set ran out of questions that behave the way the user wanted (turn Confident, answers that finish), so 144 new questions were written about the same four articles (`backend/demo_extra_questions.json`) and screened with `backend/demo_retry_search.py`. They are not an evaluation set and no reported number may use them.
+- **A manual "Retry with more evidence" button** was added to the React page (`Pipeline.answer_from_top_ranked()`, `POST /api/retry`). Each press adds the next three chunks until none are left and keeps the new answer only if it scores higher. `Pipeline.run()` does not call it.
+- **The page uses the full width in every mode**, not only in Compare.
+- **Tried and taken back the same day:** comparing the score with the threshold at two decimals. The flag is again the unrounded score against 0.85.
+
 ## Settled, do not reopen without new information
 
 - Novelty claim, base papers, dataset sources (see `CLAUDE.md`).
 - Groundedness is dropped from the reported method. No more confidence-signal variants, evaluation sets or threshold searches. The 50-question synthetic set is not to be relabelled. The hand labels will not be cross-checked.
-- **Regeneration stays a single optional retry.** A multi-round loop was built on 2026-10-12 at the user's request, tried by the user, and rejected.
-- **`keep_k` stays 3.** Choosing the chunk count per question by entropy was built and evaluated on 2026-10-12 and did not help (82 and 74 wrong answers for its two versions, against 72).
-- **Neither of those two experiments goes in the project report** (the user's decision). They are recorded in `docs/ARCHITECTURE.md` §12 only. Their code is on the local branches `regen-loop` and `adaptive-chunks`, which were not pushed.
+- **The automatic retry stays a single optional retry.** A multi-round loop was built on 2026-10-12 at the user's request, tried by the user, and rejected. The manual button of 2026-10-13 is a separate thing the user asked for and approved; it does not reopen this.
+- **`keep_k` stays 3.** Choosing the chunk count per question by entropy was built and evaluated on 2026-10-12 and did not help.
+- **Neither of those two experiments goes in the project report.** They are recorded in `docs/ARCHITECTURE.md` §12 only. Their code is on the local branches `regen-loop` and `adaptive-chunks`, which were not pushed.
+- **The flag is the unrounded score against 0.85.** Do not bring back the two-decimal comparison.
 - The CLI and both web interfaces label the entropy reading "Entropy", not "answer-start entropy".
-- Ask before starting long GPU runs.
+- Ask before starting long GPU runs, and before stopping the user's running `api.py` (it holds the card).
 
 ## What is left to do
 
@@ -40,7 +53,7 @@ This file's job: say where the project stands and what is left to do.
 2. **The declaration date is still `[Date]`.**
 3. **Page numbers** in the contents list and the list of tables are estimates; fix them in Word after the last regeneration.
 4. **There is no concluding chapter.** The script builds Chapters 1 to 4 and the references, and Section 1.6 still calls Chapter 4 "new to this review". Check the college guidelines for what the final submission needs (conclusion and future work, appendices). The guidelines PDF is not in the repo.
-5. **The React frontend is not mentioned in the report.** Section 4.1 describes the CLI and Streamlit app only. Decide whether to add a paragraph and a screenshot.
+5. **The React frontend and the manual retry button are not mentioned in the report.** Section 4.1 describes the CLI and Streamlit app only. Decide whether to add a paragraph and a screenshot.
 6. **Reliability diagram and Expected Calibration Error** were planned (`docs/ARCHITECTURE.md` §3) and never produced; the report lists this as a limitation. They can be computed from the saved runs without the GPU if wanted.
 7. After any of these: regenerate the `.docx` (run `generate_report.py` from the WSL venv) and commit.
 
@@ -48,25 +61,25 @@ This file's job: say where the project stands and what is left to do.
 8. **`report/IEEE_Access_Paper_Draft.tex` is out of date.** It still reports a six-question pilot and has unfilled placeholders where the final results go. It has not been checked against the news evaluation.
 
 ### The demo and the viva
-9. **Done 2026-10-13: the interface is the React page**, on the 44 news paragraphs.
-10. **Done 2026-10-13: the questions are chosen and rehearsed.** Five questions on which the score rises, the pruned answer is as good or better and finishes without being cut off, six spares, three answer-quality examples whose score does not rise, and a limitation with the retry are in `docs/DEMO_QUESTIONS.md` with a status for each, each checked over repeated unseeded runs (`backend/demo_rehearsal.py`). Still to do by the students: run through the sequence on the page themselves, out loud, on the machine and screen the demo will use, and rehearse it again there (`python demo_rehearsal.py --rounds 4`).
-11. **Done 2026-10-13: questions for showing the retry are chosen** (`docs/DEMO_QUESTIONS.md` sections 2 and 3). Show them in IGP pruned mode by pressing "Retry with more evidence". Five of the seven that turn Confident have not been tried by the user yet (T1 to T4 and T7), and four of the seven are demo-only questions outside the evaluation set. The button is on branch `manual-retry`, not merged.
-12. **Be ready to explain the code.** For the frontend path: `backend/api.py`, then `frontend/src/store.tsx`. For the method: `backend/src/pruner.py` and `backend/src/generator.py`, with `docs/ARCHITECTURE.md` §2, §3 and §7.
+9. **Rehearse again on the machine and screen the demo will use.** The questions were approved on this laptop. Answers are sampled, so run the sequence once more shortly before the demo, and re-run the scripts if anything about the setup changes (commands at the foot of `docs/DEMO_QUESTIONS.md`).
+10. **Be ready for "were these questions picked?"** They were. The evidence is the 288-question table, not the demo, and across all 288 the score rises only slightly (0.781 to 0.788). Nine of the demo questions are outside the evaluation set. `docs/DEMO_QUESTIONS.md`, "What to keep in mind", has the wording.
+11. **Be ready to explain the code.** For the frontend path: `backend/api.py`, then `frontend/src/store.tsx`. For the method: `backend/src/pruner.py` and `backend/src/generator.py`, with `docs/ARCHITECTURE.md` §2, §3 and §7. For the manual retry: `answer_from_top_ranked` in `backend/src/pipeline.py` and `docs/ARCHITECTURE.md` §8.
+12. **Offered and not taken up:** showing the score rounded down so a score just under the line never reads "0.85 / 0.85, Not confident", and dropping an unfinished last sentence on the page when an answer hits the token limit. Both are display-only. Do them only if the user asks.
 
 ### The second teammate
-13. **Kailash needs to pull `main`.** The React page needs Node.js 22 on Windows and `npm install` in `frontend/`.
-14. **Kailash needs the article texts.** `data/raw/` is still gitignored, so the four `.txt` files and `news_demo_files/` have to be sent to him separately. The user asked whether committing them has consequences and was told there are none in practice for a private repo, but has not said to commit them. If they say yes: remove the two `data/raw` lines from `.gitignore`, commit, push, and update the docs that say the texts are ignored.
-15. **`TEAMMATE_HANDOFF_PROMPT.md`:** the status block at its top is current; the body below it is still the August snapshot. Regenerate it fully if it is going to be used.
+13. **Kailash needs to pull `main`.** The React page needs Node.js 22 on Windows, `npm install` in `frontend/`, and `npm run build` (or `npm run dev`).
+14. **Kailash needs the article texts.** `data/raw/` is still gitignored, so the four `.txt` files and `news_demo_files/` have to be sent to him separately. The demo cannot be run without them. If the user decides to commit them: remove the two `data/raw` lines from `.gitignore`, commit, push, and update the docs that say the texts are ignored.
+15. **`TEAMMATE_HANDOFF_PROMPT.md`:** the status block at its top is current as of 2026-10-13; the body below it is still the August snapshot. Regenerate it fully if it is going to be used.
 
 ### Housekeeping, optional
 16. **Older result files were produced with the previous confidence score** and not re-run: `eval_calibration_results.*`, `k_sweep_results_*`, `eval_results.*`. Their scripts use the new defaults. Re-running needs the GPU; ask first.
 17. **No automated test suite.** Testing is manual, as described in `docs/SETUP_AND_TESTING.md` §5.
-18. **Local branches that can be deleted when no longer wanted:** `regen-loop`, `adaptive-chunks` (the two dropped experiments), `frontend-api`, `regen-evidence-display`, `news-eval-calibration` (all merged), and the older `chat-template-fix`, `groundedness-check`, `pre-groundedness-backup`.
-19. **The index in `indexes/`** currently holds the 44 news paragraphs (the user indexed them while testing the page). The Kinaxis demo corpus can be restored with `python setup_demo_corpus.py` in `backend/`.
+18. **Local branches.** Merged and safe to delete: `demo-rehearsal`, `manual-retry`, `frontend-api`, `regen-evidence-display`, `news-eval-calibration`. Old and unused: `chat-template-fix`, `groundedness-check`, `pre-groundedness-backup`. **Keep `adaptive-chunks`**: it is the only place holding `backend/eval_adaptive_curves.jsonl`, the entropy readings for 1 to 10 chunks on all 288 questions, which the search for retry questions used. `regen-loop` holds the rejected loop.
+19. **The index in `indexes/`** holds the 44 news paragraphs. The Kinaxis demo corpus can be restored with `python setup_demo_corpus.py` in `backend/`.
 
 ## Natural next steps (offer, don't assume)
 1. Write Section 4.6 and sort out the report's missing parts (items 1 to 5).
-2. Rehearse the demo (items 9 to 11).
+2. Bring the IEEE draft up to date (item 8).
 3. Get Kailash set up (items 13 and 14).
 
 Ask which the user wants to do.

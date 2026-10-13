@@ -4,7 +4,7 @@ You are being brought in as a tutor and pair-programmer on an ongoing final-year
 
 ---
 
-## 0. Status update, 12 October 2026 (read this before anything below)
+## 0. Status update, 13 October 2026 (read this before anything below)
 
 Everything below this section is the August 2026 snapshot, written before any pipeline code existed. Where it disagrees with this section or with `docs/` in the repo, this section and `docs/` are right. Start from `CLAUDE.md`, then `docs/ARCHITECTURE.md` §3 and §7.
 
@@ -14,8 +14,10 @@ Everything below this section is the August 2026 snapshot, written before any pi
 - **A generator bug was fixed** (a no-repeat setting that stopped the model copying names and numbers from its evidence). Results recorded on 11 October after that setting was added are unreliable.
 - **Groundedness is dropped** from the reported method. The regeneration retry exists as an optional feature (a single retry) and is off in all reported results. A multi-round loop and an entropy-chosen chunk count were both tried on 12 October and dropped (`docs/ARCHITECTURE.md` §12); do not rebuild them.
 - **The React frontend in `frontend/` is now connected to the pipeline** through `backend/api.py`. To run it: `python api.py` in `backend/` inside WSL2, and `npm install` then `npm run dev` in `frontend/` on Windows (Node.js 22), then open http://localhost:8443. Steps and a one-process demo mode are in `docs/SETUP_AND_TESTING.md` §4. The Streamlit app still works.
+- **The panel demo is prepared (13 October).** It is shown on the React page. `docs/DEMO_QUESTIONS.md` lists the questions to ask, what each shows and how often it behaved that way in rehearsal; Varun has tested and approved all of them. Nine of them are demo-only questions written for the purpose, outside the 288 evaluated ones (`backend/demo_extra_questions.json`). Start-up steps: `docs/SETUP_AND_TESTING.md` §4c.
+- **A "Retry with more evidence" button was added to the page (13 October).** Each press answers again from three more chunks and keeps the new answer only if it scores higher. It is for demonstrating on request and is not part of any reported result (`docs/ARCHITECTURE.md` §8). Run `npm run build` in `frontend/` after pulling, and restart `python api.py`.
 - **To reproduce the news evaluation you need the article texts**, which are not in git (`data/raw/` is ignored). Ask Varun for the four `.txt` files, or rebuild them from the URLs in `data/eval/*_qa.json`.
-- **Still open:** Section 4.6 of the report (individual contribution, in each student's own words), the report's remaining sections and page numbers, the reliability diagram, the IEEE draft, and rehearsing the demo. The full list is in `PROJECT_HANDOFF.md`. The hand labels will not be cross-checked (decided 12 October). Everything is merged into `main`.
+- **Still open:** Section 4.6 of the report (individual contribution, in each student's own words), the report's remaining sections and page numbers, the reliability diagram, and the IEEE draft. The full list is in `PROJECT_HANDOFF.md`. The hand labels will not be cross-checked (decided 12 October). Everything is merged into `main`.
 
 ---
 

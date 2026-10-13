@@ -1,6 +1,6 @@
 # Demo questions
 
-The questions to ask in front of the panel, what each should show, and whether it has been confirmed. Last updated 2026-10-13. Start-up steps for the demo are in `docs/SETUP_AND_TESTING.md` §4c.
+The questions to ask in front of the panel, what each should show, and whether it has been confirmed. Last updated 2026-10-13, after you had tested every question on the page and approved them. Start-up steps for the demo are in `docs/SETUP_AND_TESTING.md` §4c.
 
 **Setup these assume:** the React page, the 44 news paragraphs indexed, `top_k` 10, `keep_k` 3, "Retry when not confident" unticked.
 
@@ -31,28 +31,28 @@ Backups, same pattern:
 
 | # | Question | Baseline score | Pruned score | Pruned answer finishes | Status |
 |---|---|---|---|---|---|
-| C6 | At about what time did Modi offer prayers at the temple? | 0.82 to 0.86, Confident on 1 of 6 | 0.89 to 0.92, Confident on 6 of 6 | 10 of 10 | Rehearsed |
-| C7 | With whom did Abhishek Sharma share the 108-run second-wicket alliance? | 0.77 to 0.78, Not confident on 5 of 5 | 0.84 to 0.88, Confident on 4 of 5 | 9 of 10 | Rehearsed |
-| C8 | Around what time did Vijay leave his Neelankarai residence on Sunday? | 0.81 to 0.84, cannot be Confident | 0.86 to 0.87, Confident on 5 of 5 | 8 of 10 | Rehearsed |
-| C9 | According to Sitharaman, what sits at the centre of macroeconomic policy? | 0.80 to 0.83, Not confident on 5 of 5 | 0.83 to 0.87, Confident on 4 of 5 | 10 of 10 | Rehearsed |
-| C10 | For how many years was Chennai Metro Rail's Phase II in the making? | 0.82 to 0.85, Not confident on 5 of 5 | 0.83 to 0.88, Confident on 4 of 5 | 9 of 10 | Rehearsed |
-| C11 | Where did Vijay host Rahul Gandhi for lunch? | 0.85 to 0.88, Confident | 0.88 to 0.92, Confident | 16 of 16 | Rehearsed |
-| C12 | How many runs was the second-wicket alliance involving Abhishek Sharma worth? | 0.87 to 0.95, Confident | 0.90 to 0.97, Confident | 16 of 16 | Rehearsed |
-| C13 | At which station does the new Metro stretch connect with the existing network? | 0.75 to 0.80, Not confident | 0.83 to 0.84, Not confident | 10 of 10 | Rehearsed |
+| C6 | At about what time did Modi offer prayers at the temple? | 0.82 to 0.86, Confident on 1 of 6 | 0.89 to 0.92, Confident on 6 of 6 | 10 of 10 | Approved 2026-10-13 |
+| C7 | With whom did Abhishek Sharma share the 108-run second-wicket alliance? | 0.77 to 0.78, Not confident on 5 of 5 | 0.84 to 0.88, Confident on 4 of 5 | 9 of 10 | Approved 2026-10-13 |
+| C8 | Around what time did Vijay leave his Neelankarai residence on Sunday? | 0.81 to 0.84, cannot be Confident | 0.86 to 0.87, Confident on 5 of 5 | 8 of 10 | Approved 2026-10-13 |
+| C9 | According to Sitharaman, what sits at the centre of macroeconomic policy? | 0.80 to 0.83, Not confident on 5 of 5 | 0.83 to 0.87, Confident on 4 of 5 | 10 of 10 | Approved 2026-10-13 |
+| C10 | For how many years was Chennai Metro Rail's Phase II in the making? | 0.82 to 0.85, Not confident on 5 of 5 | 0.83 to 0.88, Confident on 4 of 5 | 9 of 10 | Approved 2026-10-13 |
+| C11 | Where did Vijay host Rahul Gandhi for lunch? | 0.85 to 0.88, Confident | 0.88 to 0.92, Confident | 16 of 16 | Approved 2026-10-13 |
+| C12 | How many runs was the second-wicket alliance involving Abhishek Sharma worth? | 0.87 to 0.95, Confident | 0.90 to 0.97, Confident | 16 of 16 | Approved 2026-10-13 |
+| C13 | At which station does the new Metro stretch connect with the existing network? | 0.75 to 0.80, Not confident | 0.83 to 0.84, Not confident | 10 of 10 | Approved 2026-10-13 |
 | C14 | What had coverage of Classes 1 to 5 under the breakfast scheme more recently reached? | 0.66 to 0.77, cannot be Confident | 0.83 to 0.89, Confident on 5 of 6 | 9 of 10, long answers | Tried by you 2026-10-13: the pruned answer scored 0.83 and the retry's answer was cut off. Use only as a spare. |
-| C15 | To which classes was the free breakfast programme extended? | 0.71 to 0.79, cannot be Confident | 0.83 to 0.88, Confident on 4 of 5 | 7 of 10 | Rehearsed |
-| C16 | With which two cities did Vijay want high-speed corridors connecting Chennai? | 0.54 to 0.58 | 0.69 to 0.71, both Not confident | 6 of 6 (baseline cut off in 5 of 6) | Rehearsed |
+| C15 | To which classes was the free breakfast programme extended? | 0.71 to 0.79, cannot be Confident | 0.83 to 0.88, Confident on 4 of 5 | 7 of 10 | Approved 2026-10-13 |
+| C16 | With which two cities did Vijay want high-speed corridors connecting Chennai? | 0.54 to 0.58 | 0.69 to 0.71, both Not confident | 6 of 6 (baseline cut off in 5 of 6) | Approved 2026-10-13 |
 
 More backups that go from Not confident to Confident, found on 2026-10-13. C17 to C21 are **demo only**: written about the same four articles, not part of the 288 evaluated questions, so do not quote evaluation figures for them. Three runs each (six for C20 and C21), two answers per run.
 
 | # | Question | Baseline | IGP pruned | Pruned answer finishes | Set | Status |
 |---|---|---|---|---|---|---|
-| C17 | Which party's workers lined the route as Modi's convoy travelled towards Porur? | 0.71 to 0.76, Not confident on 3 of 3. Correct (BJP). | 0.94 to 0.95, Confident on 3 of 3. Correct, about 60 tokens. | 6 of 6 | Demo only | Rehearsed |
-| C18 | To which campus did the Prime Minister proceed by road from Porur? | 0.74 to 0.80, Not confident on 3 of 3. Opens with the wrong place ("Porur Bypass station", "Porur Campus") in 5 of 6. | 0.93 to 0.94, Confident on 3 of 3. Opens with "IIT Madras." in 6 of 6. | 6 of 6 | Demo only | Rehearsed |
-| C19 | With whom did Vijay sit for breakfast at the launch of the scheme? | 0.72 to 0.73, Not confident on 3 of 3. Correct; cut off in 2 of 6. | 0.87 to 0.89, Confident on 3 of 3. Correct ("school kids"). | 6 of 6 | Demo only | Rehearsed |
-| C20 | On which campus is the Jalakandeshwarar Temple where Modi offered prayers? | 0.79 to 0.86, Not confident on 5 of 6. Opens with "Porur" in 3 of 12. | 0.88 to 0.91, Confident on 6 of 6. "IIT Madras." in 12 of 12. | 12 of 12 | Demo only | Rehearsed |
-| C21 | Who stood beside Narendra Modi at the Metro station in western Chennai? | 0.78 to 0.83, Not confident on 6 of 6. Correct. | 0.85 to 0.93, Confident on 5 of 6 (once 0.849). Correct, often one sentence. | 12 of 12 | Demo only | Rehearsed |
-| C22 | What was the cost of the first phase of the Chief Minister's Breakfast Scheme? | 0.83 to 0.85, Not confident on 6 of 6. Correct. | 0.88 to 0.89, Confident on 6 of 6. Correct. | 7 of 12. The figure is printed as "Rs 33. 56 crore". | Evaluation | Rehearsed |
+| C17 | Which party's workers lined the route as Modi's convoy travelled towards Porur? | 0.71 to 0.76, Not confident on 3 of 3. Correct (BJP). | 0.94 to 0.95, Confident on 3 of 3. Correct, about 60 tokens. | 6 of 6 | Demo only | Approved 2026-10-13 |
+| C18 | To which campus did the Prime Minister proceed by road from Porur? | 0.74 to 0.80, Not confident on 3 of 3. Opens with the wrong place ("Porur Bypass station", "Porur Campus") in 5 of 6. | 0.93 to 0.94, Confident on 3 of 3. Opens with "IIT Madras." in 6 of 6. | 6 of 6 | Demo only | Approved 2026-10-13 |
+| C19 | With whom did Vijay sit for breakfast at the launch of the scheme? | 0.72 to 0.73, Not confident on 3 of 3. Correct; cut off in 2 of 6. | 0.87 to 0.89, Confident on 3 of 3. Correct ("school kids"). | 6 of 6 | Demo only | Approved 2026-10-13 |
+| C20 | On which campus is the Jalakandeshwarar Temple where Modi offered prayers? | 0.79 to 0.86, Not confident on 5 of 6. Opens with "Porur" in 3 of 12. | 0.88 to 0.91, Confident on 6 of 6. "IIT Madras." in 12 of 12. | 12 of 12 | Demo only | Approved 2026-10-13 |
+| C21 | Who stood beside Narendra Modi at the Metro station in western Chennai? | 0.78 to 0.83, Not confident on 6 of 6. Correct. | 0.85 to 0.93, Confident on 5 of 6 (once 0.849). Correct, often one sentence. | 12 of 12 | Demo only | Approved 2026-10-13 |
+| C22 | What was the cost of the first phase of the Chief Minister's Breakfast Scheme? | 0.83 to 0.85, Not confident on 6 of 6. Correct. | 0.88 to 0.89, Confident on 6 of 6. Correct. | 7 of 12. The figure is printed as "Rs 33. 56 crore". | Evaluation | Approved 2026-10-13 |
 
 On each of C17 to C22 the pruned score was higher than the baseline score in every round.
 
@@ -86,8 +86,8 @@ Mode: **IGP pruned**, press the button. You said on 2026-10-13 that these are fi
 |---|---|---|---|---|---|
 | N1 | According to government studies, why were some children reaching school without having eaten? | Wrong, 0.60 to 0.64. | Correct from the first press. Score climbs 0.64 to 0.66, then 0.75, then 0.75 to 0.78. First two presses kept on 3 of 3. | Evaluation | Approved 2026-10-13 as working |
 | N2 | How did Vijay respond publicly to Rahul Gandhi's detention? | Declines, 0.50 to 0.54. | Correct answer on the first press, kept on 7 of 7 tries, 0.52 to 0.58. | Evaluation | Approved 2026-10-13 as working |
-| N3 | Between which two places did Vijay seek support for an interstate Metro connection? | Wrong, 0.67 to 0.69. | First press names Hosur and Bommasandra, 0.76, kept on 2 of 2. Answers open with "To determine ...". | Evaluation | Rehearsed |
-| N4 | What post does Edappadi K Palaniswami hold in the AIADMK? | Correct, 0.70 to 0.72. | 0.77 to 0.78, then 0.83 to 0.84; both presses kept on 2 of 2. | Evaluation | Rehearsed |
+| N3 | Between which two places did Vijay seek support for an interstate Metro connection? | Wrong, 0.67 to 0.69. | First press names Hosur and Bommasandra, 0.76, kept on 2 of 2. Answers open with "To determine ...". | Evaluation | Approved 2026-10-13 |
+| N4 | What post does Edappadi K Palaniswami hold in the AIADMK? | Correct, 0.70 to 0.72. | 0.77 to 0.78, then 0.83 to 0.84; both presses kept on 2 of 2. | Evaluation | Approved 2026-10-13 |
 
 ## 4. Pruning fixes the answer but the score does not rise
 
@@ -147,4 +147,5 @@ Add `--rounds N` to run more rounds (the scripts resume and only make the missin
 | 2026-10-13 | You tried the retry questions: T5 and T6 turned Confident, N1 and N2 improved without turning Confident, and one T6 answer was cut off. T1 to T4 and T7 found and rehearsed in response. |
 | 2026-10-13 | You tried T1 to T4 and T7 on the page: all five worked. On your T7 run the second press scored 0.85 and was Confident. |
 | 2026-10-13 | The page now uses the full width in IGP pruned and Baseline modes too, at your request. |
-| 2026-10-13 | C17 to C22 added at your request for more backups that turn Confident under pruning. Not yet tried by you. |
+| 2026-10-13 | C17 to C22 added at your request for more backups that turn Confident under pruning. |
+| 2026-10-13 | You tested every question in sections 1 to 3 on the page and said they are good to go. All marked Approved. |
