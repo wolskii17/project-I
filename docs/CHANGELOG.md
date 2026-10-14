@@ -2,6 +2,19 @@
 
 Newest first. One entry per session/major change.
 
+## 2026-10-15: final report rewritten by the user; this is the version to submit
+- **The user rewrote the report's text by hand in Word.** The result is in `presentation/Final_Report_Varun_R_Panicker_23BAI1350.docx` and `presentation/Final_Report_Kailash_Murali_T_23BAI1427.docx`, each with a PDF, and these are the files to submit. `Rewritten_Final_Report_*.docx` have the same text (working copies); `Backup_Final_Report_Varun_R_Panicker_23BAI1350.docx` is the user's backup. The tables, figures and appendices are those the builder produced; the prose is the user's.
+- **The builder in `presentation/final_report/` no longer produces the submitted report.** `chapters.py` holds the old text. Running `build_report.py` or `finish_in_word.ps1` would overwrite the files to be submitted, so neither should be run again.
+- **Changes made with Claude, each at the user's request:**
+  - Sections removed: 1.2 Motivation, 2.1 Introduction, 1.6 Organisation of the Report, and 3.5.1 Setting the Threshold. The calibration split and Youden's J are still described in 6.6.
+  - Section added: 2.4 Confidence Calibration, using the user's text verbatim. Closely Related Systems and Research Gap moved to 2.5 and 2.6.
+  - References: removed the 12 that were not cited anywhere (Alansari, Bouchard, Cui, Fang, Jiang, Johnson, Kim & Lee, Kossen, Lim, Mohamed, Reimers and Sun) and renumbered the rest [1] to [12].
+  - In-text citations: put into APA form (for example "Song et al (2026)" to "Song et al. (2026)", "van Dijk 2026" to "van Dijk (2026)"). Paper titles named in the text are now in italics and title case. No words changed.
+  - Formatting: the appendix question tables went from 9.5 pt to 10 pt, the template's minimum. The contents pages were refreshed after each change.
+- **Kailash's copy** differs from Varun's only in the declaration, the certificate and the name under the acknowledgement, as the template requires.
+- **Template check:** margins, fonts, heading sizes, line spacing, page numbering, the order of parts and the front pages all match the template. The report is 59 pages and the template asks for 60 to 100; the user has accepted this.
+- **A full review of the rewritten text** was made on 2026-10-14. The user fixed the points they chose and asked for the rest to be left. One left unfixed bears on the docs: two rows of Table 6.5 (the retry) give scores and judgements that differ from the rehearsal record in `docs/DEMO_QUESTIONS.md` (T5 and T6).
+
 ## 2026-10-14: development-environment section removed from the final report
 - **At the user's request** Section 4.1, "Development Environment", is gone from the report, and the report no longer mentions WSL2, Linux or the Windows import crash anywhere: the hardware row of the tools table now reads only "NVIDIA RTX 3050 Ti, 4 GB", and WSL2 is out of the abbreviations list. The paragraph on half precision and GPU memory (weights about 3.0 GB, peak about 3.4 GB) was kept and moved to the start of "Generation and Confidence" (now 4.1.3).
 - Chapter 4 renumbers: implementation of the pipeline is 4.1, user interfaces 4.2 (the frontend, previously 4.3), testing and validation 4.3. Both copies rebuilt; 62 pages, down from 63. The environment story stays in `docs/ARCHITECTURE.md` §4.1 and `docs/SETUP_AND_TESTING.md`, which are not part of the submission.
