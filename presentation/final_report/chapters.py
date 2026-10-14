@@ -418,7 +418,7 @@ def chapter3(R):
             ["Vector index", "FAISS (IndexFlatIP)"],
             ["Interfaces", "Typer and Rich (command line), Streamlit, React with Vite and Tailwind CSS"],
             ["HTTP service", "Starlette with Uvicorn"],
-            ["Hardware", "NVIDIA RTX 3050 Ti, 4 GB; Windows 11 with WSL2 Ubuntu"],
+            ["Hardware", "NVIDIA RTX 3050 Ti, 4 GB"],
         ],
         "Tools and technologies",
         widths_cm=[4.0, 10.65],
@@ -429,23 +429,6 @@ def chapter3(R):
 def chapter4(R, d):
     t = d["timing"]
     R.chapter_heading("Implementation")
-
-    R.h2("Development Environment")
-    R.body(
-        "The system is implemented in Python and runs inside WSL2 Ubuntu on a Windows laptop, with the "
-        "GPU made available to Linux through the Windows driver. This arrangement was adopted after the "
-        "combination of libraries the pipeline needs together (PyTorch, Transformers, FAISS, pandas and "
-        "scikit-learn) was found to crash on import under native Windows, a conflict between "
-        "independently built binary packages that version pinning did not resolve. The same versions "
-        "import and run cleanly on Linux."
-    )
-    R.body(
-        "The language model is loaded in half precision (16-bit floating point). Its weights occupy "
-        f"about {t['weights_mb'] / 1024:.1f} GB of GPU memory and the peak during generation is about "
-        f"{t['baseline']['peak_mb'] / 1024:.1f} GB, which fits the four-gigabyte card with a small margin. "
-        "Loading the model in half precision in place of 4-bit quantisation removed the overhead of "
-        "de-quantisation and made generation substantially faster."
-    )
 
     R.h2("Implementation of the Pipeline")
     R.h3("Ingestion, Chunking and Indexing")
@@ -466,6 +449,13 @@ def chapter4(R, d):
         "interfaces display and the retry reuses. The core of the module is listed in Appendix 3."
     )
     R.h3("Generation and Confidence")
+    R.body(
+        "The language model is loaded in half precision (16-bit floating point). Its weights occupy "
+        f"about {t['weights_mb'] / 1024:.1f} GB of GPU memory and the peak during generation is about "
+        f"{t['baseline']['peak_mb'] / 1024:.1f} GB, which fits the four-gigabyte card with a small margin. "
+        "Loading the model in half precision in place of 4-bit quantisation removed the overhead of "
+        "de-quantisation and made generation substantially faster."
+    )
     R.body(
         "The generator module measures the answer-start entropy with one forward pass, samples two "
         "answers, embeds them, and combines the readings into the confidence score. It returns the "

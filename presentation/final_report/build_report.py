@@ -283,7 +283,6 @@ ACRONYMS = [
     ("LLM", "Large Language Model"),
     ("RAG", "Retrieval-Augmented Generation"),
     ("ROC", "Receiver Operating Characteristic"),
-    ("WSL2", "Windows Subsystem for Linux, version 2"),
     ("C", "Consistency: cosine similarity between the embeddings of two sampled answers"),
     ("H", "Shannon entropy of the generator's next-token distribution, in nats"),
     ("IG(i)", "Information gain of retrieved chunk i"),

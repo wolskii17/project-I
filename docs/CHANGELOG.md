@@ -2,6 +2,10 @@
 
 Newest first. One entry per session/major change.
 
+## 2026-10-14: development-environment section removed from the final report
+- **At the user's request** Section 4.1, "Development Environment", is gone from the report, and the report no longer mentions WSL2, Linux or the Windows import crash anywhere: the hardware row of the tools table now reads only "NVIDIA RTX 3050 Ti, 4 GB", and WSL2 is out of the abbreviations list. The paragraph on half precision and GPU memory (weights about 3.0 GB, peak about 3.4 GB) was kept and moved to the start of "Generation and Confidence" (now 4.1.3).
+- Chapter 4 renumbers: implementation of the pipeline is 4.1, user interfaces 4.2 (the frontend, previously 4.3), testing and validation 4.3. Both copies rebuilt; 62 pages, down from 63. The environment story stays in `docs/ARCHITECTURE.md` §4.1 and `docs/SETUP_AND_TESTING.md`, which are not part of the submission.
+
 ## 2026-10-13: final report in the college format
 - **The college sent a report template** (`presentation/BCE497J_PROJECT_REPORT_TEMPLATE.docx`): A4, left margin 3.81 cm and 2.54 cm elsewhere, Times New Roman 12 at 1.5 spacing, 60 to 100 pages, APA references, and one copy per student in which the declaration, certificate and acknowledgement carry only that student's name. The earlier report (`presentation/generate_report.py`) does not follow it and is superseded.
 - **New builder in `presentation/final_report/`.** `data.py` computes every number the report quotes from the saved evaluation runs; `figures.py` draws six result charts and four diagrams; `chapters.py` holds the text of the seven chapters; `docx_helpers.py` holds the template's formatting; `build_report.py` assembles the front pages, chapters, references and appendices and writes one `.docx` per student; `finish_in_word.ps1` opens each in Word to fill in the contents, list of tables and list of figures, and saves a PDF.
