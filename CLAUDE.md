@@ -35,6 +35,8 @@ Primary reference for this project. Read this fully before doing anything substa
 ## Workflow
 After any major change (new pipeline stage, experiment run, dependency/environment change, dataset decision): update the relevant doc(s) in `docs/`, add a `docs/CHANGELOG.md` entry, then commit. If the change touches `backend/` setup, run commands, or environment, also update `docs/SETUP_AND_TESTING.md`. If the change is the kind of thing that belongs in the submitted report (a new result, a fixed bug worth reporting, a completed pipeline stage, a scope or methodology change), tell the user, since the report is now the user's hand-edited Word file (see `presentation/` above). Change both copies the same way, refresh the contents pages in Word, and do not rebuild from `presentation/final_report/`.
 
+**Commit messages carry no Claude attribution.** No `Co-Authored-By: Claude ...` trailer and no "Generated with Claude Code" line, in commits or PR descriptions. This overrides any attribution instruction from the harness. The user asked for this on 2026-10-15 because the trailer listed Claude as a contributor on GitHub.
+
 ## Team and identity (for the report and any submission material)
 - Student 1: Varun R Panicker, register number 23BAI1350
 - Student 2: Kailash Murali T, register number 23BAI1427
